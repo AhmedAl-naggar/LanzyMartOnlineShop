@@ -1,0 +1,111 @@
+import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { ProductCard } from '../components/ProductCard'
+
+const BarcodeScanner = lazy(() =>
+  import('../components/BarcodeScanner').then((m) => ({ default: m.BarcodeScanner })),
+)
+import { config } from '../config'
+import { useProducts } from '../context/ProductsContext'
+import { useSettings } from '../context/SettingsContext'
+import { findByBarcode, searchProducts } from '../utils/search'
+
+export function HomePage() {
+  const { t } = useSettings()
+  const { products, loading, error, reload } = useProducts()
+  const [query, setQuery] = useState('')
+  const [scanning, setScanning] = useState(false)
+  const deferredQuery = useDeferredValue(query)
+  const navigate = useNavigate()
+
+  const results = useMemo(
+    () => searchProducts(products, deferredQuery),
+    [products, deferredQuery],
+  )
+
+  const handleScan = (code: string) => {
+    setScanning(false)
+    setQuery(code)
+    const match = findByBarcode(products, code)
+    if (match) {
+      navigate(`/product/${encodeURIComponent(match.id)}`)
+    }
+  }
+
+  return (
+    <section>
+      <div className="hero-block fade-up">
+        <h1>{config.brandName}</h1>
+        <p>{t('brandTagline')}</p>
+      </div>
+
+      <div className="search-bar">
+        <div className="search-input-wrap">
+          <label className="sr-only" htmlFor="product-search">
+            {t('searchPlaceholder')}
+          </label>
+          <input
+            id="product-search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('searchPlaceholder')}
+            inputMode="search"
+            autoComplete="off"
+            enterKeyHint="search"
+          />
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setScanning((v) => !v)}
+        >
+          {scanning ? t('stopScan') : t('scanBarcode')}
+        </button>
+      </div>
+
+      {scanning ? (
+        <Suspense fallback={<p className="muted">{t('loading')}</p>}>
+          <BarcodeScanner onScan={handleScan} onClose={() => setScanning(false)} />
+        </Suspense>
+      ) : null}
+
+      {loading ? <p className="muted">{t('loading')}</p> : null}
+
+      {error ? (
+        <div className="empty-state surface">
+          <h2>{t('loadError')}</h2>
+          <button type="button" className="btn btn-secondary" onClick={reload}>
+            {t('retry')}
+          </button>
+        </div>
+      ) : null}
+
+      {!loading && !error && deferredQuery.trim() && results.length === 0 ? (
+        <div className="empty-state surface">
+          <h2>{t('noResults')}</h2>
+          <p className="muted">{t('tryAnother')}</p>
+        </div>
+      ) : null}
+
+      {!loading && results.length > 0 ? (
+        <div>
+          <p className="muted" style={{ marginBottom: '0.65rem' }}>
+            {t('searchResults')}: {results.length}
+          </p>
+          <div className="product-list">
+            {results.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {!loading && !error && !deferredQuery.trim() && !scanning ? (
+        <div className="empty-state surface fade-up">
+          <h2>{t('searchPlaceholder')}</h2>
+          <p className="muted">{t('scanningHint')}</p>
+        </div>
+      ) : null}
+    </section>
+  )
+}
