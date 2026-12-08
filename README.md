@@ -38,7 +38,7 @@ Production base path defaults to `/LanzyMartOnlineShop/`. The GitHub Actions wor
 1. Push this project to a GitHub repository.
 2. In the repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 3. Push to `main`/`master` (or run the **Deploy to GitHub Pages** workflow).
-4. Site URL will be: `https://<user>.github.io/<repo>/`
+4. Site URL: [https://ahmedal-naggar.github.io/LanzyMartOnlineShop/](https://ahmedal-naggar.github.io/LanzyMartOnlineShop/)
 
 ## Data notes
 
