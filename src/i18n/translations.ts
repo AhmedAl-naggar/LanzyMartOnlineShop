@@ -2,6 +2,18 @@ export const translations = {
   en: {
     brandTagline: 'Customer · Innovation · Future',
     shopOnline: 'Lanzy Mart online shop',
+    storeLead:
+      'A smart, varied shopping experience that brings high quality and fair prices together in one place.',
+    storeBody:
+      'Find your everyday groceries and household products, with attentive service and a comfortable place to shop.',
+    storeAddressLabel: 'Address',
+    storeAddress:
+      'Teraat Al-Sahil St. — Sekket Eida entrance — in front of Ammar ibn Yasser Mosque — Abu Al-Gheit — El Qanater El Khayreya',
+    storeWhatsappLabel: 'WhatsApp',
+    storeOpenChat: 'Open WhatsApp',
+    storeFacebookLabel: 'Facebook',
+    storeFacebookNote: 'Follow our Facebook page for the latest offers and updates.',
+    storeOpenMap: 'Open in Google Maps',
     searchPlaceholder: 'Search by name or barcode…',
     scanBarcode: 'Scan barcode',
     stopScan: 'Stop camera',
@@ -68,12 +80,22 @@ export const translations = {
     searchResults: 'Results',
     cameraPermission: 'Camera permission is required to scan barcodes',
     scanFound: 'Barcode found',
-    configWarning:
-      'Store WhatsApp is still the placeholder number. Update whatsappNumber in src/config.ts before go-live.',
   },
   ar: {
     brandTagline: 'العميل · الابتكار · المستقبل',
     shopOnline: 'متجر لانزي مارت الإلكتروني',
+    storeLead:
+      'تجربة تسوق ذكية ومتنوعة تجمع بين الجودة العالية والأسعار المناسبة في مكان واحد.',
+    storeBody:
+      'معنا هتلاقي كل احتياجاتك اليومية من المواد الغذائية والمنتجات المنزلية بخدمة راقية وبيئة مريحة للتسوق.',
+    storeAddressLabel: 'العنوان',
+    storeAddress:
+      'شارع ترعة الساحل - مدخل سكة عيدة - أمام مسجد عمار بن ياسر - أبو الغيط - القناطر الخيرية',
+    storeWhatsappLabel: 'واتساب',
+    storeOpenChat: 'فتح واتساب',
+    storeFacebookLabel: 'فيسبوك',
+    storeFacebookNote: 'يمكنكم متابعة صفحتنا على الفيسبوك لمعرفة آخر العروض والتحديثات.',
+    storeOpenMap: 'فتح الموقع على خرائط جوجل',
     searchPlaceholder: 'ابحث بالاسم أو الباركود…',
     scanBarcode: 'مسح الباركود',
     stopScan: 'إيقاف الكاميرا',
@@ -140,8 +162,6 @@ export const translations = {
     searchResults: 'النتائج',
     cameraPermission: 'يلزم إذن الكاميرا لمسح الباركود',
     scanFound: 'تم العثور على الباركود',
-    configWarning:
-      'رقم واتساب المتجر ما زال تجريبياً. حدّث whatsappNumber في src/config.ts قبل الإطلاق.',
   },
 } as const
 

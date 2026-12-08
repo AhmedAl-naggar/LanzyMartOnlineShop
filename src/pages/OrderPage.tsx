@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { config, isWhatsAppPlaceholder } from '../config'
+import { config } from '../config'
 import { useCart } from '../context/CartContext'
 import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
@@ -74,12 +74,6 @@ export function OrderPage() {
     <section className="fade-up">
       <h1 className="page-title">{t('cart')}</h1>
       <p className="page-subtitle">{t('orderNote')}</p>
-
-      {isWhatsAppPlaceholder ? (
-        <p className="config-warning" role="status">
-          {t('configWarning')}
-        </p>
-      ) : null}
 
       <div className="cart-list">
         {lines.map(({ item, product }) => (
