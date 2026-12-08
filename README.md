@@ -27,11 +27,9 @@ Edit `src/config.ts`:
 
 | Setting | Purpose |
 | --- | --- |
-| `whatsappNumber` | Store WhatsApp in international format, no `+` (example: `2010XXXXXXXX`) |
+| `whatsappNumber` | Store WhatsApp (local `010…` or international `2010…`) |
 | `adminPassword` | Password for the Admin page |
 | `currency` | Price label (default `EGP`) |
-
-The order page shows a warning until `whatsappNumber` is changed from the placeholder.
 
 Production base path for GitHub Pages is set by the deploy workflow (`VITE_BASE=/LanzyMartOnlineShop/`). Local `npm run build` / `preview` use `/` unless you set `VITE_BASE` yourself.
 

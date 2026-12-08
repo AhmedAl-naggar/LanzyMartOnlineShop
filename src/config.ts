@@ -7,14 +7,13 @@ export const config = {
   brandNameAr: 'لانزي مارت',
 
   /**
-   * WhatsApp number in international format without + or spaces.
-   * Orders open in WhatsApp to this number.
+   * Store WhatsApp number (local Egyptian format is fine).
+   * Orders and store links convert this for wa.me automatically.
    */
-  whatsappNumber: '201028898616',
+  whatsappNumber: '01028898616',
 
   /** Store contact details shown on the home page */
   store: {
-    phoneDisplay: '01028898616',
     mapsUrl: 'https://maps.app.goo.gl/xm8szXd7hunzvAaA9',
     whatsappChatUrl: 'https://chat.whatsapp.com/HDmYOJdftmBEgtdfcOVZw1',
     facebookUrl: 'https://www.facebook.com/profile.php?id=61581188432153',

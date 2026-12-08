@@ -1,11 +1,12 @@
 import { config } from '../config'
 import { useSettings } from '../context/SettingsContext'
 import { brandDisplayName } from '../utils/brand'
+import { toWhatsAppDigits } from '../utils/phone'
 
 export function StoreInfo() {
   const { t, language } = useSettings()
   const name = brandDisplayName(language)
-  const phoneHref = `https://wa.me/${config.whatsappNumber}`
+  const phoneHref = `https://wa.me/${toWhatsAppDigits(config.whatsappNumber)}`
 
   return (
     <section className="store-info surface fade-up" aria-labelledby="store-info-title">
@@ -28,7 +29,7 @@ export function StoreInfo() {
         <h3>📞 {t('storeWhatsappLabel')}</h3>
         <p>
           <a href={phoneHref} target="_blank" rel="noopener noreferrer">
-            {config.store.phoneDisplay}
+            {config.whatsappNumber}
           </a>
         </p>
         <a href={config.store.whatsappChatUrl} target="_blank" rel="noopener noreferrer">
