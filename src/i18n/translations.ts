@@ -67,6 +67,8 @@ export const translations = {
     searchResults: 'Results',
     cameraPermission: 'Camera permission is required to scan barcodes',
     scanFound: 'Barcode found',
+    configWarning:
+      'Store WhatsApp is still the placeholder number. Update whatsappNumber in src/config.ts before go-live.',
   },
   ar: {
     brandTagline: 'امسح. ابحث. اطلب.',
@@ -136,6 +138,8 @@ export const translations = {
     searchResults: 'النتائج',
     cameraPermission: 'يلزم إذن الكاميرا لمسح الباركود',
     scanFound: 'تم العثور على الباركود',
+    configWarning:
+      'رقم واتساب المتجر ما زال تجريبياً. حدّث whatsappNumber في src/config.ts قبل الإطلاق.',
   },
 } as const
 
