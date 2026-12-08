@@ -1,9 +1,16 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { config } from '../config'
 import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
 import type { Product } from '../types'
-import { readJson, removeKey, writeJson } from '../utils/storage'
+import {
+  clearAdminSession,
+  isAdminSessionValid,
+  persistAdminSession,
+  verifyAdminPassword,
+} from '../utils/adminAuth'
+import { downloadTextFile, parseProductsCsv, productsToCsv } from '../utils/csvCatalog'
+import { publishCatalogToGitHub } from '../utils/githubPublish'
 import { formatPrice, productDisplayName } from '../utils/productName'
 
 const blankProduct = (): Product => ({
@@ -22,18 +29,36 @@ const blankProduct = (): Product => ({
   isActive: true,
 })
 
+const TOKEN_SESSION_KEY = 'lanzymart.github.token.session'
+
 export function AdminPage() {
   const { t, language } = useSettings()
-  const { products, upsertProduct, deleteProduct, resetOverrides } = useProducts()
-  const [authed, setAuthed] = useState(() => {
-    const saved = readJson<boolean | null>(config.storageKeys.adminSession, null)
-    return saved === true
-  })
+  const { products, upsertProduct, deleteProduct, resetOverrides, replaceCatalog, reload } =
+    useProducts()
+  const [authChecking, setAuthChecking] = useState(true)
+  const [authed, setAuthed] = useState(false)
   const [password, setPassword] = useState('')
   const [loginError, setLoginError] = useState(false)
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Product | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [githubToken, setGithubToken] = useState(
+    () => sessionStorage.getItem(TOKEN_SESSION_KEY) || '',
+  )
+  const [publishing, setPublishing] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    isAdminSessionValid().then((ok) => {
+      if (!cancelled) {
+        setAuthed(ok)
+        setAuthChecking(false)
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -49,20 +74,23 @@ export function AdminPage() {
       .slice(0, 80)
   }, [products, query])
 
-  const login = (event: FormEvent) => {
+  const login = async (event: FormEvent) => {
     event.preventDefault()
-    if (password === config.adminPassword) {
-      writeJson(config.storageKeys.adminSession, true)
-      setAuthed(true)
-      setLoginError(false)
-      setPassword('')
+    const ok = await verifyAdminPassword(password)
+    if (!ok) {
+      setLoginError(true)
       return
     }
-    setLoginError(true)
+    await persistAdminSession(password)
+    setAuthed(true)
+    setLoginError(false)
+    setPassword('')
   }
 
   const logout = () => {
-    removeKey(config.storageKeys.adminSession)
+    clearAdminSession()
+    sessionStorage.removeItem(TOKEN_SESSION_KEY)
+    setGithubToken('')
     setAuthed(false)
   }
 
@@ -95,6 +123,54 @@ export function AdminPage() {
     if (!window.confirm(t('confirmReset'))) return
     resetOverrides()
     setMessage(t('resetCatalog'))
+  }
+
+  const onExportCsv = () => {
+    downloadTextFile('lanzy-products-IMPORT-READY.csv', productsToCsv(products))
+    setMessage(t('csvExported'))
+  }
+
+  const onImportCsv = async (file: File | null) => {
+    if (!file) return
+    try {
+      const text = await file.text()
+      const parsed = parseProductsCsv(text)
+      if (!parsed.length) {
+        setMessage(t('csvImportEmpty'))
+        return
+      }
+      replaceCatalog(parsed)
+      setMessage(t('csvImported').replace('{count}', String(parsed.length)))
+    } catch {
+      setMessage(t('csvImportFailed'))
+    }
+  }
+
+  const onPublish = async () => {
+    if (!githubToken.trim()) {
+      setMessage(t('githubTokenRequired'))
+      return
+    }
+    if (!window.confirm(t('confirmPublish'))) return
+
+    setPublishing(true)
+    setMessage(t('publishingCatalog'))
+    try {
+      sessionStorage.setItem(TOKEN_SESSION_KEY, githubToken.trim())
+      await publishCatalogToGitHub(products, githubToken)
+      replaceCatalog(products)
+      setMessage(t('catalogPublished'))
+      window.setTimeout(() => reload(), 2500)
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : ''
+      setMessage(`${t('catalogPublishFailed')}${detail ? `: ${detail}` : ''}`)
+    } finally {
+      setPublishing(false)
+    }
+  }
+
+  if (authChecking) {
+    return <p className="muted">{t('loading')}</p>
   }
 
   if (!authed) {
@@ -130,11 +206,53 @@ export function AdminPage() {
         <button type="button" className="btn btn-secondary" onClick={() => setEditing(blankProduct())}>
           {t('addProduct')}
         </button>
+        <button type="button" className="btn btn-ghost" onClick={onExportCsv}>
+          {t('exportCsv')}
+        </button>
+        <label className="btn btn-ghost" style={{ cursor: 'pointer' }}>
+          {t('importCsv')}
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            hidden
+            onChange={(e) => {
+              void onImportCsv(e.target.files?.[0] ?? null)
+              e.target.value = ''
+            }}
+          />
+        </label>
         <button type="button" className="btn btn-ghost" onClick={onReset}>
           {t('resetCatalog')}
         </button>
         <button type="button" className="btn btn-ghost" onClick={logout}>
           {t('logout')}
+        </button>
+      </div>
+
+      <div className="surface store-info" style={{ marginBottom: '1rem' }}>
+        <h2 className="store-info-title" style={{ fontSize: '1.1rem', textAlign: 'start' }}>
+          {t('syncTitle')}
+        </h2>
+        <p className="muted">{t('syncHelp')}</p>
+        <div className="field">
+          <label htmlFor="github-token">{t('githubToken')}</label>
+          <input
+            id="github-token"
+            type="password"
+            value={githubToken}
+            onChange={(e) => setGithubToken(e.target.value)}
+            autoComplete="off"
+            placeholder={t('githubTokenPlaceholder')}
+          />
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          style={{ width: '100%' }}
+          disabled={publishing}
+          onClick={() => void onPublish()}
+        >
+          {publishing ? t('publishingCatalog') : t('publishCatalog')}
         </button>
       </div>
 

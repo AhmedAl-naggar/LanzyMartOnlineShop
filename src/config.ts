@@ -20,10 +20,27 @@ export const config = {
   },
 
   /**
-   * Simple admin gate for the CRUD panel.
-   * Change this before publishing.
+   * Admin gate — only a salted SHA-256 hash is shipped to the browser.
+   * Generate a new hash: `node scripts/hash-admin-password.mjs "your-password"`
+   * Default password for first setup is documented in README (not stored here in plaintext).
    */
-  adminPassword: 'lanzy-admin',
+  adminAuth: {
+    salt: 'lanzymart-admin-v1',
+    passwordHash: 'a2f897aa4476662a6ba8ea309650a7d870e83e70849f0c3b8cd10c421018e1ee',
+  },
+
+  /**
+   * Used by Admin → Publish catalog to write CSV + products.json back to GitHub.
+   * Requires a fine-grained PAT with Contents: Read and write on this repository.
+   * The token is typed in Admin and kept in sessionStorage only — never committed.
+   */
+  catalogSync: {
+    owner: 'AhmedAl-naggar',
+    repo: 'LanzyMartOnlineShop',
+    branch: 'main',
+    csvPath: 'lanzy-products-IMPORT-READY.csv',
+    productsJsonPath: 'public/products.json',
+  },
 
   /** Currency label shown next to prices */
   currency: 'EGP',
@@ -34,6 +51,6 @@ export const config = {
     cart: 'lanzymart.cart.v1',
     theme: 'lanzymart.theme',
     language: 'lanzymart.lang',
-    adminSession: 'lanzymart.admin',
+    adminSession: 'lanzymart.admin.session.v2',
   },
 } as const
