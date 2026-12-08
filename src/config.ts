@@ -27,3 +27,6 @@ export const config = {
     adminSession: 'lanzymart.admin',
   },
 } as const
+
+/** True until the store WhatsApp number is replaced in config.ts */
+export const isWhatsAppPlaceholder = config.whatsappNumber === '201000000000'

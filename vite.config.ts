@@ -1,11 +1,9 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// Dev uses `/`. Production defaults to `/LanzyMartOnlineShop/` for GitHub Pages.
-// Override with VITE_BASE=/YourRepoName/
-const base =
-  process.env.VITE_BASE ||
-  (process.env.NODE_ENV === 'production' ? '/LanzyMartOnlineShop/' : '/')
+// Default `/` works for local preview and most hosts.
+// GitHub Actions sets VITE_BASE=/${{ github.event.repository.name }}/ for project Pages.
+const base = process.env.VITE_BASE || '/'
 
 export default defineConfig({
   plugins: [react()],

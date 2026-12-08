@@ -10,7 +10,7 @@ Mobile-friendly product lookup and ordering site for Lanzy supermarket, powered 
 - **Admin CRUD** for products (stored in the browser via `localStorage`)
 - **English / Arabic** language toggle with RTL
 - **Light / Dark** theme toggle
-- Deployable to **GitHub Pages** (free)
+- Deployable to **GitHub Pages** (free for public repos; private repos need GitHub Pro)
 
 ## Quick start
 
@@ -31,14 +31,21 @@ Edit `src/config.ts`:
 | `adminPassword` | Password for the Admin page |
 | `currency` | Price label (default `EGP`) |
 
-Production base path defaults to `/LanzyMartOnlineShop/`. The GitHub Actions workflow also sets `VITE_BASE` from the repository name automatically.
+The order page shows a warning until `whatsappNumber` is changed from the placeholder.
+
+Production base path for GitHub Pages is set by the deploy workflow (`VITE_BASE=/LanzyMartOnlineShop/`). Local `npm run build` / `preview` use `/` unless you set `VITE_BASE` yourself.
 
 ## Deploy to GitHub Pages
 
 1. Push this project to a GitHub repository.
 2. In the repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. Push to `main`/`master` (or run the **Deploy to GitHub Pages** workflow).
-4. Site URL: [https://ahmedal-naggar.github.io/LanzyMartOnlineShop/](https://ahmedal-naggar.github.io/LanzyMartOnlineShop/)
+   - If the repo is **private**, Pages requires **GitHub Pro** (or make the repo public).
+3. Push to `main`/`master`, or run the **Deploy to GitHub Pages** workflow from the Actions tab.
+4. After a successful deploy, the site is at: [https://ahmedal-naggar.github.io/LanzyMartOnlineShop/](https://ahmedal-naggar.github.io/LanzyMartOnlineShop/)
+
+### If deploy fails with “Failed to create deployment (status: 404)”
+
+GitHub Pages is not enabled for this repository yet (`has_pages` is false). Open **Settings → Pages**, set **Source** to **GitHub Actions**, save, then re-run the workflow. A private repo without Pro cannot host Pages until it is public or upgraded.
 
 ## Data notes
 
