@@ -1,7 +1,10 @@
 /** Site configuration — update before deploy */
 export const config = {
-  /** Display brand name */
-  brandName: 'LanzyMart',
+  /** Display brand name (Latin) */
+  brandName: 'Lanzi',
+
+  /** Display brand name (Arabic) */
+  brandNameAr: 'لانزي',
 
   /**
    * WhatsApp number in international format without + or spaces.
