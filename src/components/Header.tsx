@@ -1,15 +1,26 @@
 import { Link } from 'react-router-dom'
-import { config } from '../config'
 import { useSettings } from '../context/SettingsContext'
+import { brandAsset, brandDisplayName } from '../utils/brand'
 
 export function Header() {
   const { language, theme, toggleLanguage, toggleTheme, t } = useSettings()
+  const name = brandDisplayName(language)
 
   return (
     <header className="app-header">
-      <Link to="/" className="brand" aria-label={config.brandName}>
-        <span className="brand-mark">{config.brandName}</span>
-        <span className="brand-tag">{t('brandTagline')}</span>
+      <Link to="/" className="brand" aria-label={name}>
+        <img
+          className="brand-logo"
+          src={brandAsset('brand/logo-icon.png')}
+          width={40}
+          height={40}
+          alt=""
+          decoding="async"
+        />
+        <span className="brand-text">
+          <span className="brand-mark">{name}</span>
+          <span className="brand-tag">{t('brandTagline')}</span>
+        </span>
       </Link>
 
       <div className="header-actions">

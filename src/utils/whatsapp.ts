@@ -11,7 +11,7 @@ export function buildWhatsAppOrderUrl(
   const lines: string[] = []
 
   if (lang === 'ar') {
-    lines.push('طلب جديد من LanzyMart')
+    lines.push(`طلب جديد من ${config.brandNameAr}`)
     lines.push('')
     lines.push(`الاسم: ${customer.fullName}`)
     lines.push(`الهاتف: ${customer.contactNumber}`)
@@ -20,7 +20,7 @@ export function buildWhatsAppOrderUrl(
     lines.push('')
     lines.push('المنتجات:')
   } else {
-    lines.push('New order from LanzyMart')
+    lines.push(`New order from ${config.brandName}`)
     lines.push('')
     lines.push(`Name: ${customer.fullName}`)
     lines.push(`Phone: ${customer.contactNumber}`)

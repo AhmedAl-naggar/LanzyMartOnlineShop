@@ -5,13 +5,14 @@ import { ProductCard } from '../components/ProductCard'
 const BarcodeScanner = lazy(() =>
   import('../components/BarcodeScanner').then((m) => ({ default: m.BarcodeScanner })),
 )
-import { config } from '../config'
 import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
+import { brandAsset, brandDisplayName } from '../utils/brand'
 import { findByBarcode, searchProducts } from '../utils/search'
 
 export function HomePage() {
-  const { t } = useSettings()
+  const { t, language } = useSettings()
+  const name = brandDisplayName(language)
   const { products, loading, error, reload } = useProducts()
   const [query, setQuery] = useState('')
   const [scanning, setScanning] = useState(false)
@@ -35,8 +36,21 @@ export function HomePage() {
   return (
     <section>
       <div className="hero-block fade-up">
-        <h1>{config.brandName}</h1>
-        <p>{t('brandTagline')}</p>
+        <p className="hero-eyebrow">{t('shopOnline')}</p>
+        <div className="hero-brand">
+          <img
+            className="hero-logo"
+            src={brandAsset('brand/logo-icon.png')}
+            width={80}
+            height={80}
+            alt=""
+            decoding="async"
+          />
+          <div className="hero-brand-copy">
+            <h1>{name}</h1>
+            <p>{t('brandTagline')}</p>
+          </div>
+        </div>
       </div>
 
       <div className="search-bar">

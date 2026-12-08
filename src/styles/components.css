@@ -15,8 +15,22 @@
 
 .brand {
   display: flex;
-  align-items: baseline;
-  gap: 0.45rem;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.brand-logo {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  box-shadow: 0 4px 14px rgba(27, 117, 188, 0.18);
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
@@ -107,7 +121,7 @@
   padding: 0 4px;
   border-radius: 999px;
   background: var(--accent);
-  color: #1a1205;
+  color: #052538;
   font-size: 0.68rem;
   font-weight: 800;
   display: grid;
@@ -123,7 +137,30 @@
   padding: 0.5rem 0 1.25rem;
 }
 
-.hero-block h1 {
+.hero-eyebrow {
+  margin: 0 0 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.hero-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.hero-logo {
+  flex: 0 0 auto;
+  width: clamp(64px, 16vw, 88px);
+  height: clamp(64px, 16vw, 88px);
+  border-radius: 20px;
+  box-shadow: 0 14px 34px rgba(27, 117, 188, 0.2);
+}
+
+.hero-brand-copy h1 {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(2rem, 8vw, 3.2rem);
@@ -132,7 +169,7 @@
   color: var(--brand);
 }
 
-.hero-block p {
+.hero-brand-copy p {
   margin: 0.55rem 0 0;
   max-width: 28rem;
   color: var(--text-muted);

@@ -1,6 +1,7 @@
 export const translations = {
   en: {
-    brandTagline: 'Scan. Find. Order.',
+    brandTagline: 'Customer · Innovation · Future',
+    shopOnline: 'Lanzy Mart online shop',
     searchPlaceholder: 'Search by name or barcode…',
     scanBarcode: 'Scan barcode',
     stopScan: 'Stop camera',
@@ -71,7 +72,8 @@ export const translations = {
       'Store WhatsApp is still the placeholder number. Update whatsappNumber in src/config.ts before go-live.',
   },
   ar: {
-    brandTagline: 'امسح. ابحث. اطلب.',
+    brandTagline: 'العميل · الابتكار · المستقبل',
+    shopOnline: 'متجر لانزي مارت الإلكتروني',
     searchPlaceholder: 'ابحث بالاسم أو الباركود…',
     scanBarcode: 'مسح الباركود',
     stopScan: 'إيقاف الكاميرا',
