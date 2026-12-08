@@ -1,5 +1,6 @@
 import { config } from '../config'
 import type { CartItem, Language, OrderCustomer, Product } from '../types'
+import { toWhatsAppDigits } from './phone'
 import { formatPrice, productDisplayName } from './productName'
 
 export function buildWhatsAppOrderUrl(
@@ -51,5 +52,5 @@ export function buildWhatsAppOrderUrl(
   )
 
   const text = encodeURIComponent(lines.join('\n'))
-  return `https://wa.me/${config.whatsappNumber}?text=${text}`
+  return `https://wa.me/${toWhatsAppDigits(config.whatsappNumber)}?text=${text}`
 }
