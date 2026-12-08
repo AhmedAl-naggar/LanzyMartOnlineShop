@@ -25,6 +25,8 @@ type ProductsContextValue = {
   upsertProduct: (product: Product) => void
   deleteProduct: (id: string) => void
   resetOverrides: () => void
+  /** Replace the whole catalog (e.g. after CSV import or successful GitHub publish). */
+  replaceCatalog: (products: Product[]) => void
 }
 
 const ProductsContext = createContext<ProductsContextValue | null>(null)
@@ -124,6 +126,12 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     setOverride(emptyOverride)
   }, [])
 
+  const replaceCatalog = useCallback((next: Product[]) => {
+    removeKey(config.storageKeys.productsOverride)
+    setOverride(emptyOverride)
+    setBaseProducts(next)
+  }, [])
+
   const value = useMemo(
     () => ({
       products,
@@ -134,8 +142,19 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
       upsertProduct,
       deleteProduct,
       resetOverrides,
+      replaceCatalog,
     }),
-    [products, productsById, loading, error, reload, upsertProduct, deleteProduct, resetOverrides],
+    [
+      products,
+      productsById,
+      loading,
+      error,
+      reload,
+      upsertProduct,
+      deleteProduct,
+      resetOverrides,
+      replaceCatalog,
+    ],
   )
 
   return <ProductsContext.Provider value={value}>{children}</ProductsContext.Provider>
