@@ -1,6 +1,7 @@
 import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ProductCard } from '../components/ProductCard'
+import { StoreInfo } from '../components/StoreInfo'
 
 const BarcodeScanner = lazy(() =>
   import('../components/BarcodeScanner').then((m) => ({ default: m.BarcodeScanner })),
@@ -11,7 +12,7 @@ import { brandAsset, brandDisplayName } from '../utils/brand'
 import { findByBarcode, searchProducts } from '../utils/search'
 
 export function HomePage() {
-  const { t, language } = useSettings()
+  const { t, language, theme } = useSettings()
   const name = brandDisplayName(language)
   const { products, loading, error, reload } = useProducts()
   const [query, setQuery] = useState('')
@@ -37,20 +38,18 @@ export function HomePage() {
     <section>
       <div className="hero-block fade-up">
         <p className="hero-eyebrow">{t('shopOnline')}</p>
-        <div className="hero-brand">
+        {!deferredQuery.trim() && !scanning ? (
           <img
-            className="hero-logo"
-            src={brandAsset('brand/logo-icon.png')}
-            width={80}
-            height={80}
-            alt=""
+            className="hero-lockup"
+            src={brandAsset(theme === 'dark' ? 'brand/logo-full-dark.png' : 'brand/logo-full-blue.png')}
+            width={720}
+            height={1280}
+            alt={name}
             decoding="async"
           />
-          <div className="hero-brand-copy">
-            <h1>{name}</h1>
-            <p>{t('brandTagline')}</p>
-          </div>
-        </div>
+        ) : null}
+        <h1>{name}</h1>
+        <p>{t('brandTagline')}</p>
       </div>
 
       <div className="search-bar">
@@ -115,10 +114,13 @@ export function HomePage() {
       ) : null}
 
       {!loading && !error && !deferredQuery.trim() && !scanning ? (
-        <div className="empty-state surface fade-up">
-          <h2>{t('searchPlaceholder')}</h2>
-          <p className="muted">{t('scanningHint')}</p>
-        </div>
+        <>
+          <div className="empty-state surface fade-up">
+            <h2>{t('searchPlaceholder')}</h2>
+            <p className="muted">{t('scanningHint')}</p>
+          </div>
+          <StoreInfo />
+        </>
       ) : null}
     </section>
   )

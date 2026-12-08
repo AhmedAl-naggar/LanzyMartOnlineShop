@@ -1,16 +1,24 @@
 /** Site configuration — update before deploy */
 export const config = {
   /** Display brand name (Latin) */
-  brandName: 'Lanzi',
+  brandName: 'Lanzy Mart',
 
   /** Display brand name (Arabic) */
-  brandNameAr: 'لانزي',
+  brandNameAr: 'لانزي مارت',
 
   /**
    * WhatsApp number in international format without + or spaces.
-   * Example Egypt: 2010XXXXXXXX
+   * Orders open in WhatsApp to this number.
    */
-  whatsappNumber: '201000000000',
+  whatsappNumber: '201028898616',
+
+  /** Store contact details shown on the home page */
+  store: {
+    phoneDisplay: '01028898616',
+    mapsUrl: 'https://maps.app.goo.gl/xm8szXd7hunzvAaA9',
+    whatsappChatUrl: 'https://chat.whatsapp.com/HDmYOJdftmBEgtdfcOVZw1',
+    facebookUrl: 'https://www.facebook.com/profile.php?id=61581188432153',
+  },
 
   /**
    * Simple admin gate for the CRUD panel.
@@ -30,6 +38,3 @@ export const config = {
     adminSession: 'lanzymart.admin',
   },
 } as const
-
-/** True until the store WhatsApp number is replaced in config.ts */
-export const isWhatsAppPlaceholder = config.whatsappNumber === '201000000000'

@@ -37,9 +37,10 @@
 .brand-mark {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 1.35rem;
+  font-size: 1.15rem;
   letter-spacing: -0.04em;
   color: var(--brand);
+  line-height: 1.15;
 }
 
 .brand-tag {
@@ -138,42 +139,79 @@
 }
 
 .hero-eyebrow {
-  margin: 0 0 0.65rem;
+  margin: 0 0 0.85rem;
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--accent);
+  text-align: center;
 }
 
-.hero-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
+.hero-lockup {
+  width: min(280px, 78%);
+  height: auto;
+  margin: 0 auto 1rem;
+  border-radius: 28px;
+  box-shadow: 0 18px 40px rgba(15, 36, 56, 0.18);
 }
 
-.hero-logo {
-  flex: 0 0 auto;
-  width: clamp(64px, 16vw, 88px);
-  height: clamp(64px, 16vw, 88px);
-  border-radius: 20px;
-  box-shadow: 0 14px 34px rgba(27, 117, 188, 0.2);
-}
-
-.hero-brand-copy h1 {
+.hero-block h1 {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(2rem, 8vw, 3.2rem);
   line-height: 1.05;
   letter-spacing: -0.045em;
   color: var(--brand);
+  text-align: center;
 }
 
-.hero-brand-copy p {
-  margin: 0.55rem 0 0;
+.hero-block p:not(.hero-eyebrow) {
+  margin: 0.45rem auto 0;
   max-width: 28rem;
   color: var(--text-muted);
   font-size: 1.05rem;
+  text-align: center;
+}
+
+.store-info {
+  margin-top: 1rem;
+  padding: 1.1rem 1rem 1.2rem;
+}
+
+.store-info-title {
+  margin: 0 0 0.7rem;
+  font-size: 1.35rem;
+  text-align: center;
+  color: var(--brand);
+}
+
+.store-info p {
+  margin: 0 0 0.7rem;
+}
+
+.store-signoff {
+  font-weight: 700;
+  color: var(--brand-strong);
+}
+
+.store-detail {
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+}
+
+.store-detail h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+.store-detail a {
+  color: var(--brand);
+  font-weight: 600;
+  word-break: break-word;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .search-bar {
