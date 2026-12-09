@@ -9,7 +9,7 @@ import {
   persistAdminSession,
   verifyAdminPassword,
 } from '../utils/adminAuth'
-import { downloadTextFile, parseProductsCsv, productsToCsv } from '../utils/csvCatalog'
+import { downloadTextFile, parseProductsCsvFile, productsToCsv } from '../utils/csvCatalog'
 import { publishCatalogToGitHub } from '../utils/githubPublish'
 import { formatPrice, productDisplayName } from '../utils/productName'
 
@@ -133,8 +133,7 @@ export function AdminPage() {
   const onImportCsv = async (file: File | null) => {
     if (!file) return
     try {
-      const text = await file.text()
-      const parsed = parseProductsCsv(text)
+      const parsed = await parseProductsCsvFile(file)
       if (!parsed.length) {
         setMessage(t('csvImportEmpty'))
         return

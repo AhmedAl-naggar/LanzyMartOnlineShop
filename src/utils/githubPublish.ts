@@ -1,6 +1,7 @@
 import { config } from '../config'
 import type { Product } from '../types'
 import { productsToCsv } from './csvCatalog'
+import { utf8ToBase64 } from './encoding'
 
 type GitHubContentResponse = {
   sha?: string
@@ -51,7 +52,7 @@ async function putFile(path: string, content: string, message: string, token: st
     },
     body: JSON.stringify({
       message,
-      content: btoa(unescape(encodeURIComponent(content))),
+      content: utf8ToBase64(content),
       branch,
       ...(sha ? { sha } : {}),
     }),
