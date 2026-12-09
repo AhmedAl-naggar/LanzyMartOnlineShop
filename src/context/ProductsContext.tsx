@@ -9,7 +9,19 @@ import {
 } from 'react'
 import { config } from '../config'
 import type { Product } from '../types'
+import { repairMojibake } from '../utils/encoding'
 import { readJson, removeKey, writeJson } from '../utils/storage'
+
+function repairProduct(product: Product): Product {
+  return {
+    ...product,
+    barcode: repairMojibake(product.barcode),
+    sku: repairMojibake(product.sku),
+    nameAr: repairMojibake(product.nameAr),
+    nameEn: repairMojibake(product.nameEn),
+    category: repairMojibake(product.category),
+  }
+}
 
 type ProductsOverride = {
   upserts: Record<string, Product>
@@ -73,7 +85,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
       })
       .then((data) => {
         if (!cancelled) {
-          setBaseProducts(data)
+          setBaseProducts(data.map(repairProduct))
           setLoading(false)
         }
       })
@@ -104,9 +116,10 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(() => setReloadToken((n) => n + 1), [])
 
   const upsertProduct = useCallback((product: Product) => {
+    const next = repairProduct(product)
     setOverride((prev) => ({
-      upserts: { ...prev.upserts, [product.id]: product },
-      deletes: prev.deletes.filter((id) => id !== product.id),
+      upserts: { ...prev.upserts, [next.id]: next },
+      deletes: prev.deletes.filter((id) => id !== next.id),
     }))
   }, [])
 
@@ -129,7 +142,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
   const replaceCatalog = useCallback((next: Product[]) => {
     removeKey(config.storageKeys.productsOverride)
     setOverride(emptyOverride)
-    setBaseProducts(next)
+    setBaseProducts(next.map(repairProduct))
   }, [])
 
   const value = useMemo(

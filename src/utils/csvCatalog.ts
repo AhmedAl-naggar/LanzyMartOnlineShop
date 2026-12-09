@@ -1,4 +1,5 @@
 import type { Product } from '../types'
+import { decodeCsvBytes, repairMojibake } from './encoding'
 
 export const CSV_HEADERS = [
   'Barcode',
@@ -35,7 +36,7 @@ function money(value: number): string {
 export function productsToCsv(products: Product[]): string {
   const rows = products.map((p) =>
     [
-      p.barcode,
+      p.barcode || p.sku,
       p.sku || p.barcode,
       p.nameAr,
       p.nameEn,
@@ -100,7 +101,7 @@ function parseCsvLine(line: string): string[] {
 }
 
 export function parseProductsCsv(raw: string): Product[] {
-  const text = raw.replace(/^\uFEFF/, '')
+  const text = repairMojibake(raw.replace(/^\uFEFF/, ''))
   const lines = text.split(/\r?\n/).filter((line) => line.trim().length > 0)
   if (lines.length < 2) return []
 
@@ -110,17 +111,17 @@ export function parseProductsCsv(raw: string): Product[] {
   for (let i = 1; i < lines.length; i++) {
     const values = parseCsvLine(lines[i])
     const row = Object.fromEntries(headers.map((h, idx) => [h, values[idx] ?? '']))
-    const barcode = String(row.Barcode || '').trim()
-    const sku = String(row.Sku || '').trim()
+    const barcode = repairMojibake(String(row.Barcode || '').trim())
+    const sku = repairMojibake(String(row.Sku || '').trim())
     const id = barcode || sku || `row-${i}`
 
     products.push({
       id,
-      barcode,
-      sku,
-      nameAr: String(row.NameAr || '').trim(),
-      nameEn: String(row.NameEn || '').trim(),
-      category: String(row.CategoryName || '').trim(),
+      barcode: barcode || sku,
+      sku: sku || barcode,
+      nameAr: repairMojibake(String(row.NameAr || '').trim()),
+      nameEn: repairMojibake(String(row.NameEn || '').trim()),
+      category: repairMojibake(String(row.CategoryName || '').trim()),
       salePrice: Number.parseFloat(row.SalePrice || '0') || 0,
       purchasePrice: Number.parseFloat(row.PurchasePrice || '0') || 0,
       wholesalePrice: Number.parseFloat(row.WholesalePrice || '0') || 0,
@@ -132,4 +133,9 @@ export function parseProductsCsv(raw: string): Product[] {
   }
 
   return products
+}
+
+export async function parseProductsCsvFile(file: File): Promise<Product[]> {
+  const buffer = await file.arrayBuffer()
+  return parseProductsCsv(decodeCsvBytes(buffer))
 }
