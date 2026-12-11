@@ -18,6 +18,13 @@ Both queries return the exact columns expected by `lanzy-products-IMPORT-READY.c
 5. Export results to **CSV UTF-8** (Arabic names break if saved as ANSI).
 6. In the online shop **Admin → Import CSV**, then **Publish CSV to GitHub** to update all devices.
 
-## Tip for Excel
+## Tip for Excel / Arabic
 
 If you paste into Excel first, use **Save As → CSV UTF-8 (Comma delimited) (*.csv)** before importing into Admin.
+
+Do **not** open a UTF-8 CSV in Excel and save it again as “CSV” — on Arabic Windows that often rewrites names as garbled text (`ط§ظ„…`). Prefer:
+
+1. SSMS → **Results to File** as UTF-8, or
+2. Excel → **Data → From Text/CSV** → File Origin **65001: Unicode (UTF-8)** → then **Save As → CSV UTF-8**.
+
+The online shop Admin import also auto-repairs common Arabic encoding mistakes.
