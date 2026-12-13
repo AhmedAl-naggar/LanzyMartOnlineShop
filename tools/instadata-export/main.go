@@ -70,6 +70,7 @@ func run(dir string) int {
 	if !filepath.IsAbs(out) {
 		out = filepath.Join(dir, out)
 	}
+	out = stampedOutputPath(out, time.Now())
 	if err := writeProductsCSV(out, rows); err != nil {
 		fail(fmt.Sprintf("Could not write the CSV file.\n\n%v", err))
 		return 1

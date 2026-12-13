@@ -2,7 +2,7 @@
 
 ## Export without SSMS
 
-`LanzyMart-Export.exe` runs the agreed product query and writes `lanzy-products-IMPORT-READY.csv` next to the program. SSMS is not required.
+`LanzyMart-Export.exe` runs the agreed product query and writes a CSV next to the program. The file name includes the export date and time, for example `lanzy-products-IMPORT-READY-2026-12-13_205312.csv`. SSMS is not required.
 
 1. Copy `LanzyMart-Export.exe` and `export-settings.json` onto the store PC (the same computer that has InstaData).
 2. Double-click `LanzyMart-Export.exe`.

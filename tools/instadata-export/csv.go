@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -74,6 +75,24 @@ func writeCSV(w io.Writer, rows [][]string) error {
 	}
 	cw.Flush()
 	return cw.Error()
+}
+
+// stampedOutputPath adds the export time to the file name.
+// lanzy-products-IMPORT-READY.csv at 13 Dec 2026 20:53:12
+// becomes lanzy-products-IMPORT-READY-2026-12-13_205312.csv.
+func stampedOutputPath(path string, when time.Time) string {
+	dir := filepath.Dir(path)
+	name := filepath.Base(path)
+	ext := filepath.Ext(name)
+	base := strings.TrimSuffix(name, ext)
+	if ext == "" {
+		ext = ".csv"
+	}
+	stamped := base + "-" + when.Format("2006-01-02_150405") + ext
+	if dir == "" || dir == "." {
+		return stamped
+	}
+	return filepath.Join(dir, stamped)
 }
 
 func writeProductsCSV(path string, rows [][]string) error {

@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFormatCellKeepsBarcodeText(t *testing.T) {
@@ -77,6 +78,21 @@ func TestWriteCSVQuotesAndBOM(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), "\r\n") {
 		t.Fatal("expected CRLF line endings")
+	}
+}
+
+func TestStampedOutputPath(t *testing.T) {
+	when := time.Date(2026, 12, 13, 20, 53, 12, 0, time.Local)
+	got := stampedOutputPath(`lanzy-products-IMPORT-READY.csv`, when)
+	if got != `lanzy-products-IMPORT-READY-2026-12-13_205312.csv` {
+		t.Fatalf("name = %s", got)
+	}
+	withDir := stampedOutputPath(filepath.Join("C:", "exports", "lanzy-products-IMPORT-READY.csv"), when)
+	if filepath.Base(withDir) != `lanzy-products-IMPORT-READY-2026-12-13_205312.csv` {
+		t.Fatalf("base = %s", withDir)
+	}
+	if !strings.Contains(withDir, filepath.Join("C:", "exports")) {
+		t.Fatalf("dir dropped: %s", withDir)
 	}
 }
 
