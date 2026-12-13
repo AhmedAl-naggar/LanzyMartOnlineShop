@@ -9,6 +9,8 @@
 
 Both queries return the exact columns expected by `lanzy-products-IMPORT-READY.csv`.
 
+When the same barcode has more than one default-sale unit in InstaData, the export keeps the row with the **highest `price1` (SalePrice)**. Equal prices keep the newest unit.
+
 ## Quick steps (SSMS)
 
 1. Open the `.sql` file in SQL Server Management Studio.

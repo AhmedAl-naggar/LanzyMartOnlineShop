@@ -41,10 +41,11 @@ WHERE NULLIF(LTRIM(RTRIM(u.barcode)), N'') IS NOT NULL
   AND ISNULL(a.item_ar, N'') <> N''
   AND u.defult_sale = 1
   AND u.id = (
-        SELECT MIN(u2.id)
+        SELECT TOP (1) u2.id
         FROM dbo.item_unit AS u2
         WHERE LTRIM(RTRIM(u2.barcode)) = LTRIM(RTRIM(u.barcode))
           AND u2.defult_sale = 1
+        ORDER BY ISNULL(u2.price1, 0) DESC, u2.id DESC
       )
 ORDER BY a.code, u.id;
 GO
