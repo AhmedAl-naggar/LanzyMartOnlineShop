@@ -1,11 +1,11 @@
-import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { ProductCard } from '../components/ProductCard'
 import { StoreInfo } from '../components/StoreInfo'
 
 const BarcodeScanner = lazy(() =>
   import('../components/BarcodeScanner').then((m) => ({ default: m.BarcodeScanner })),
 )
+import { useCart } from '../context/CartContext'
 import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
 import { brandAsset, brandDisplayName } from '../utils/brand'
@@ -15,10 +15,16 @@ export function HomePage() {
   const { t, language, theme } = useSettings()
   const name = brandDisplayName(language)
   const { products, loading, error, reload } = useProducts()
+  const { addItem } = useCart()
+  const productsRef = useRef(products)
+  const loadingRef = useRef(loading)
+  const pendingScan = useRef<string | null>(null)
+  productsRef.current = products
+  loadingRef.current = loading
   const [query, setQuery] = useState('')
   const [scanning, setScanning] = useState(false)
+  const [scanNote, setScanNote] = useState<string | null>(null)
   const deferredQuery = useDeferredValue(query)
-  const navigate = useNavigate()
 
   const results = useMemo(
     () => searchProducts(products, deferredQuery),
@@ -28,11 +34,33 @@ export function HomePage() {
   const handleScan = (code: string) => {
     setScanning(false)
     setQuery(code)
+    if (loadingRef.current || productsRef.current.length === 0) {
+      pendingScan.current = code
+      setScanNote(t('loading'))
+      return
+    }
+    const match = findByBarcode(productsRef.current, code)
+    if (match) {
+      addItem(match.id)
+      setScanNote(t('added'))
+      return
+    }
+    setScanNote(t('notFound'))
+  }
+
+  useEffect(() => {
+    if (loading || pendingScan.current == null) return
+    if (products.length === 0 && !error) return
+    const code = pendingScan.current
+    pendingScan.current = null
     const match = findByBarcode(products, code)
     if (match) {
-      navigate(`/product/${encodeURIComponent(match.id)}`)
+      addItem(match.id)
+      setScanNote(t('added'))
+      return
     }
-  }
+    setScanNote(t('notFound'))
+  }, [loading, products, error, addItem, t])
 
   return (
     <section>
@@ -81,6 +109,8 @@ export function HomePage() {
           <BarcodeScanner onScan={handleScan} onClose={() => setScanning(false)} />
         </Suspense>
       ) : null}
+
+      {scanNote ? <p className="muted">{scanNote}</p> : null}
 
       {loading ? <p className="muted">{t('loading')}</p> : null}
 

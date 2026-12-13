@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { config } from '../config'
+import { useCart } from '../context/CartContext'
 import { useSettings } from '../context/SettingsContext'
 import type { Product } from '../types'
 import { formatPrice, productDisplayName } from '../utils/productName'
@@ -10,10 +12,18 @@ type Props = {
 
 export function ProductCard({ product }: Props) {
   const { language, t } = useSettings()
+  const { addItem } = useCart()
+  const [added, setAdded] = useState(false)
+
+  const onAdd = () => {
+    addItem(product.id)
+    setAdded(true)
+    window.setTimeout(() => setAdded(false), 1200)
+  }
 
   return (
-    <Link to={`/product/${encodeURIComponent(product.id)}`} className="product-card fade-up">
-      <div>
+    <article className="product-card fade-up">
+      <Link to={`/product/${encodeURIComponent(product.id)}`} className="product-card-link">
         <h3>{productDisplayName(product, language)}</h3>
         <div className="product-meta">
           <span>
@@ -21,8 +31,13 @@ export function ProductCard({ product }: Props) {
           </span>
           {product.category ? <span>{product.category}</span> : null}
         </div>
+      </Link>
+      <div className="product-card-side">
+        <div className="product-price">{formatPrice(product.salePrice, config.currency, language)}</div>
+        <button type="button" className="btn btn-primary product-add-btn" onClick={onAdd}>
+          {added ? t('added') : t('addToCart')}
+        </button>
       </div>
-      <div className="product-price">{formatPrice(product.salePrice, config.currency, language)}</div>
-    </Link>
+    </article>
   )
 }

@@ -17,6 +17,7 @@ export function BottomNav() {
           {itemCount > 0 ? <span className="nav-count">{itemCount}</span> : null}
         </span>
       </NavLink>
+      <NavLink to="/cashier">{t('cashier')}</NavLink>
       <NavLink to="/admin">{t('admin')}</NavLink>
     </nav>
   )
