@@ -9,8 +9,8 @@ export type CashierLockSettings = {
    * Null means Cashier still uses the Admin password.
    */
   passwordHash: string | null
-  /** When this copy was published. A newer timestamp wins across devices. */
-  updatedAt: string
+  /** Increments on each publish. A higher revision wins; device clocks are not used. */
+  revision: number
 }
 
 const CASHIER_SALT = 'lanzymart-cashier-v1'
@@ -18,7 +18,7 @@ const CASHIER_SALT = 'lanzymart-cashier-v1'
 const DEFAULT_LOCK: CashierLockSettings = {
   enabled: true,
   passwordHash: null,
-  updatedAt: '',
+  revision: 0,
 }
 
 async function sha256Hex(value: string): Promise<string> {
@@ -29,9 +29,8 @@ async function sha256Hex(value: string): Promise<string> {
     .join('')
 }
 
-function timestamp(value: string): number {
-  const parsed = Date.parse(value)
-  return Number.isFinite(parsed) ? parsed : 0
+function revisionOf(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0
 }
 
 export function normalizeCashierLock(raw: Partial<CashierLockSettings> | null | undefined): CashierLockSettings {
@@ -39,7 +38,7 @@ export function normalizeCashierLock(raw: Partial<CashierLockSettings> | null | 
   return {
     enabled: raw.enabled !== false,
     passwordHash: typeof raw.passwordHash === 'string' && raw.passwordHash.length > 0 ? raw.passwordHash : null,
-    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
+    revision: revisionOf(raw.revision),
   }
 }
 
@@ -69,7 +68,7 @@ export async function loadSharedCashierLock(): Promise<CashierLockSettings> {
 
   const local = readCashierLock()
   if (!remote) return local
-  if (timestamp(remote.updatedAt) >= timestamp(local.updatedAt)) {
+  if (remote.revision >= local.revision) {
     rememberCashierLock(remote)
     return remote
   }

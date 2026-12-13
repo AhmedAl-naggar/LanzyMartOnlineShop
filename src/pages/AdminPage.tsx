@@ -10,7 +10,7 @@ import {
   verifyAdminPassword,
 } from '../utils/adminAuth'
 import { downloadTextFile, parseProductsCsvFile, productsToCsv } from '../utils/csvCatalog'
-import { publishCashierLockToGitHub, publishCatalogToGitHub } from '../utils/githubPublish'
+import { publishCashierChange, publishCatalogToGitHub, type CashierLockChange } from '../utils/githubPublish'
 import { formatPrice, productDisplayName } from '../utils/productName'
 import {
   clearCashierSession,
@@ -58,6 +58,7 @@ export function AdminPage() {
   const [cashierPasswordDraft, setCashierPasswordDraft] = useState('')
   const [cashierNotice, setCashierNotice] = useState<string | null>(null)
   const [cashierPublishing, setCashierPublishing] = useState(false)
+  const [cashierReady, setCashierReady] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -76,11 +77,8 @@ export function AdminPage() {
     let cancelled = false
     loadSharedCashierLock().then((settings) => {
       if (cancelled) return
-      setCashierLock((current) =>
-        Date.parse(settings.updatedAt) >= Date.parse(current.updatedAt || '') || !current.updatedAt
-          ? settings
-          : current,
-      )
+      setCashierLock((current) => (settings.revision >= current.revision ? settings : current))
+      setCashierReady(true)
     })
     return () => {
       cancelled = true
@@ -114,16 +112,17 @@ export function AdminPage() {
     setPassword('')
   }
 
-  const publishCashierLock = async (next: CashierLockSettings, notice: string) => {
+  const publishCashierUpdate = async (change: CashierLockChange, notice: string) => {
     const token = githubToken.trim()
     if (!token) {
       setCashierNotice(t('githubTokenRequired'))
       return false
     }
+    if (!cashierReady || cashierPublishing) return false
     setCashierPublishing(true)
     setCashierNotice(t('cashierSettingsPublishing'))
     try {
-      await publishCashierLockToGitHub(next, token)
+      const next = await publishCashierChange(change, token)
       sessionStorage.setItem(TOKEN_SESSION_KEY, token)
       rememberCashierLock(next)
       setCashierLock(next)
@@ -139,12 +138,7 @@ export function AdminPage() {
   }
 
   const onToggleCashierLock = (enabled: boolean) => {
-    const next: CashierLockSettings = {
-      ...cashierLock,
-      enabled,
-      updatedAt: new Date().toISOString(),
-    }
-    void publishCashierLock(next, enabled ? t('cashierPasswordOn') : t('cashierPasswordOff'))
+    void publishCashierUpdate({ enabled }, enabled ? t('cashierPasswordOn') : t('cashierPasswordOff'))
   }
 
   const onSaveCashierPassword = async (event: FormEvent) => {
@@ -154,12 +148,10 @@ export function AdminPage() {
       setCashierNotice(t('cashierPasswordTooShort'))
       return
     }
-    const next: CashierLockSettings = {
-      ...cashierLock,
-      passwordHash: await hashCashierPassword(nextPassword),
-      updatedAt: new Date().toISOString(),
-    }
-    const published = await publishCashierLock(next, t('cashierPasswordSaved'))
+    const published = await publishCashierUpdate(
+      { passwordHash: await hashCashierPassword(nextPassword) },
+      t('cashierPasswordSaved'),
+    )
     if (published) {
       clearCashierSession()
       setCashierPasswordDraft('')
@@ -316,7 +308,7 @@ export function AdminPage() {
           <input
             type="checkbox"
             checked={cashierLock.enabled}
-            disabled={cashierPublishing}
+            disabled={!cashierReady || cashierPublishing}
             onChange={(e) => onToggleCashierLock(e.target.checked)}
           />
           {t('cashierPasswordRequired')}
@@ -329,10 +321,10 @@ export function AdminPage() {
             value={cashierPasswordDraft}
             onChange={(e) => setCashierPasswordDraft(e.target.value)}
             autoComplete="new-password"
-            disabled={cashierPublishing}
+            disabled={!cashierReady || cashierPublishing}
           />
         </div>
-        <button type="submit" className="btn btn-secondary" disabled={cashierPublishing}>
+        <button type="submit" className="btn btn-secondary" disabled={!cashierReady || cashierPublishing}>
           {cashierPublishing ? t('cashierSettingsPublishing') : t('cashierPasswordSave')}
         </button>
         {cashierNotice ? <p className="muted">{cashierNotice}</p> : null}

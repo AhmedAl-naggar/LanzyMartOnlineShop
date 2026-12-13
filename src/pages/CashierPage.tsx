@@ -137,13 +137,16 @@ export function CashierPage() {
     setNotice(t('cashierSentHint'))
   }
 
+  const authEpoch = useRef(0)
+
   useEffect(() => {
     let cancelled = false
     let generation = 0
     const refresh = async () => {
       const id = ++generation
+      const epoch = authEpoch.current
       const settings = await loadSharedCashierLock()
-      if (cancelled || id !== generation) return
+      if (cancelled || id !== generation || epoch !== authEpoch.current) return
       setPasswordOn(settings.enabled)
       if (!settings.enabled) {
         setUnlocked(true)
@@ -151,7 +154,7 @@ export function CashierPage() {
         return
       }
       const ok = await isCashierSessionValid()
-      if (cancelled || id !== generation) return
+      if (cancelled || id !== generation || epoch !== authEpoch.current) return
       setUnlocked(ok)
       setLockChecking(false)
     }
@@ -176,12 +179,14 @@ export function CashierPage() {
       return
     }
     await persistCashierSession(gatePassword)
+    authEpoch.current += 1
     setUnlocked(true)
     setLoginError(false)
     setGatePassword('')
   }
 
   const logout = () => {
+    authEpoch.current += 1
     clearCashierSession()
     setUnlocked(false)
     setGatePassword('')
