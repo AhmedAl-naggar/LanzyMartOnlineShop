@@ -10,8 +10,8 @@ import { buildReceiptText, buildWhatsAppUrl } from '../utils/whatsapp'
 import {
   clearCashierSession,
   isCashierSessionValid,
+  loadSharedCashierLock,
   persistCashierSession,
-  readCashierLock,
   verifyCashierPassword,
 } from '../utils/cashierAuth'
 import { playScanBeep, primeScanBeep } from '../utils/scanBeep'
@@ -137,23 +137,37 @@ export function CashierPage() {
     setNotice(t('cashierSentHint'))
   }
 
+  const authEpoch = useRef(0)
+
   useEffect(() => {
     let cancelled = false
-    const settings = readCashierLock()
-    if (!settings.enabled) {
-      setPasswordOn(false)
-      setUnlocked(true)
-      setLockChecking(false)
-      return
-    }
-    setPasswordOn(true)
-    isCashierSessionValid().then((ok) => {
-      if (cancelled) return
+    let generation = 0
+    const refresh = async () => {
+      const id = ++generation
+      const epoch = authEpoch.current
+      const settings = await loadSharedCashierLock()
+      if (cancelled || id !== generation || epoch !== authEpoch.current) return
+      setPasswordOn(settings.enabled)
+      if (!settings.enabled) {
+        setUnlocked(true)
+        setLockChecking(false)
+        return
+      }
+      const ok = await isCashierSessionValid()
+      if (cancelled || id !== generation || epoch !== authEpoch.current) return
       setUnlocked(ok)
       setLockChecking(false)
-    })
+    }
+    void refresh()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refresh()
+    }
+    window.addEventListener('focus', onVisible)
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       cancelled = true
+      window.removeEventListener('focus', onVisible)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [])
 
@@ -165,12 +179,14 @@ export function CashierPage() {
       return
     }
     await persistCashierSession(gatePassword)
+    authEpoch.current += 1
     setUnlocked(true)
     setLoginError(false)
     setGatePassword('')
   }
 
   const logout = () => {
+    authEpoch.current += 1
     clearCashierSession()
     setUnlocked(false)
     setGatePassword('')
