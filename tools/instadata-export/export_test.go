@@ -1,0 +1,213 @@
+package main
+
+import (
+	"bytes"
+	"encoding/csv"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestFormatCellKeepsBarcodeText(t *testing.T) {
+	got := formatCell([]byte("6224011823340"))
+	if got != "6224011823340" {
+		t.Fatalf("barcode = %q", got)
+	}
+	if formatCell(nil) != "" {
+		t.Fatal("nil should be empty")
+	}
+	if formatCell("سنيكرز") != "سنيكرز" {
+		t.Fatal("arabic name was changed")
+	}
+}
+
+func TestWriteCSVQuotesAndBOM(t *testing.T) {
+	rows := [][]string{{
+		"6224011823340",
+		"6224011823340",
+		`سنيكرز, "350" جرام`,
+		"",
+		"",
+		"",
+		"8.0000",
+		"11.0000",
+		"0.0000",
+		"",
+		"0",
+		"0",
+		"0.0000",
+		"false",
+		"false",
+		"false",
+		"",
+		"0",
+		"true",
+	}}
+	var buf bytes.Buffer
+	if err := writeCSV(&buf, rows); err != nil {
+		t.Fatal(err)
+	}
+	raw := buf.Bytes()
+	if !bytes.HasPrefix(raw, []byte{0xEF, 0xBB, 0xBF}) {
+		t.Fatal("missing UTF-8 BOM")
+	}
+	reader := csv.NewReader(bytes.NewReader(raw[3:]))
+	reader.FieldsPerRecord = len(csvHeaders)
+	records, err := reader.ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(records) != 2 {
+		t.Fatalf("records = %d", len(records))
+	}
+	for i, header := range csvHeaders {
+		if records[0][i] != header {
+			t.Fatalf("header[%d] = %q", i, records[0][i])
+		}
+	}
+	if records[1][0] != "6224011823340" {
+		t.Fatalf("barcode = %q", records[1][0])
+	}
+	if records[1][2] != `سنيكرز, "350" جرام` {
+		t.Fatalf("name = %q", records[1][2])
+	}
+	if records[1][7] != "11.0000" {
+		t.Fatalf("price = %q", records[1][7])
+	}
+	if !strings.Contains(buf.String(), "\r\n") {
+		t.Fatal("expected CRLF line endings")
+	}
+}
+
+func TestWriteProductsCSVReplacesFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "lanzy-products-IMPORT-READY.csv")
+	if err := os.WriteFile(path, []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rows := [][]string{{"6224011823340", "6224011823340", "اسم"}}
+	if err := writeProductsCSV(path, rows); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(data, []byte("old")) {
+		t.Fatal("old file contents were kept")
+	}
+	if !bytes.Contains(data, []byte("6224011823340")) {
+		t.Fatal("barcode missing from written file")
+	}
+	matches, _ := filepath.Glob(filepath.Join(dir, ".lanzy-export-*.csv"))
+	if len(matches) != 0 {
+		t.Fatalf("temp file left behind: %v", matches)
+	}
+}
+
+func TestCandidateServers(t *testing.T) {
+	pinned := defaultSettings()
+	pinned.Server = `.\SPAXET`
+	pinned.SearchOtherServers = false
+	got := candidateServers(pinned)
+	if len(got) != 1 || got[0] != `.\SPAXET` {
+		t.Fatalf("pinned = %#v", got)
+	}
+
+	search := defaultSettings()
+	got = candidateServers(search)
+	if got[0] != `(localdb)\MSSQLLocalDB` {
+		t.Fatalf("first = %s", got[0])
+	}
+	if len(got) < 2 {
+		t.Fatal("expected fallbacks")
+	}
+	seen := map[string]int{}
+	for _, server := range got {
+		seen[strings.ToLower(server)]++
+	}
+	if seen[`(localdb)\mssqllocaldb`] != 1 {
+		t.Fatalf("localdb duplicated: %#v", got)
+	}
+}
+
+func TestLocalDBInstanceAndPipe(t *testing.T) {
+	name, ok := localDBInstanceName(`(localdb)\MSSQLLocalDB`)
+	if !ok || name != "MSSQLLocalDB" {
+		t.Fatalf("name=%q ok=%v", name, ok)
+	}
+	if _, ok := localDBInstanceName(`.\SPAXET`); ok {
+		t.Fatal("SPAXET is not LocalDB")
+	}
+	text := "State: Running\r\nInstance pipe name: np:\\\\.\\pipe\\LOCALDB#ABC\\tsql\\query\r\n"
+	pipe := parseInstancePipe(text)
+	if pipe != `\\.\pipe\LOCALDB#ABC\tsql\query` {
+		t.Fatalf("pipe = %q", pipe)
+	}
+}
+
+func TestConnectionStringUsesWindowsAuth(t *testing.T) {
+	cs := connectionString(`.\SPAXET`, "InstaData", "", "")
+	if strings.Contains(strings.ToLower(cs), "user id=") {
+		t.Fatalf("blank user should use Windows auth: %s", cs)
+	}
+	if !strings.Contains(cs, "encrypt=disable") {
+		t.Fatalf("missing encrypt=disable: %s", cs)
+	}
+	withUser := connectionString("localhost", "InstaData", "sa", "secret")
+	if !strings.Contains(withUser, "user id=sa;password=secret") {
+		t.Fatalf("sql auth = %s", withUser)
+	}
+	pipe := connectionString(`\\.\pipe\LOCALDB#ABC\tsql\query`, "InstaData", "", "")
+	if !strings.Contains(pipe, "protocol=np") {
+		t.Fatalf("localdb pipe = %s", pipe)
+	}
+}
+
+func TestAgreedQueryIsEmbedded(t *testing.T) {
+	sqlText := productQuery()
+	for _, needle := range []string{
+		"AS Barcode",
+		"AS SalePrice",
+		"AS NameAr",
+		"u.defult_sale = 1",
+		"ORDER BY ISNULL(u2.price1, 0) DESC, u2.id DESC",
+		"ISNULL(a2.item_ar, N'') <> N''",
+		"NULLIF(LTRIM(RTRIM(u.barcode)), N'') IS NOT NULL",
+	} {
+		if !strings.Contains(sqlText, needle) {
+			t.Fatalf("query missing %s", needle)
+		}
+	}
+	for _, header := range csvHeaders {
+		if !strings.Contains(productSelect, "AS "+header) {
+			t.Fatalf("query missing column alias %s", header)
+		}
+	}
+	script, err := os.ReadFile(filepath.Join("..", "..", "scripts", "instadata-export", "Export-LanzyMartOnlineShop-From-InstaData-NoInv.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(normalizeSQL(string(script)), normalizeSQL(productSelect)) {
+		t.Fatal("embedded query drifted from the NoInv export script")
+	}
+}
+
+func TestLoadSettingsMissingFile(t *testing.T) {
+	settings, existed, err := loadSettings(filepath.Join(t.TempDir(), "export-settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if existed {
+		t.Fatal("expected missing file")
+	}
+	if settings.Database != "InstaData" || settings.OutputFile != "lanzy-products-IMPORT-READY.csv" {
+		t.Fatalf("%+v", settings)
+	}
+}
+
+func normalizeSQL(value string) string {
+	fields := strings.Fields(value)
+	return strings.Join(fields, " ")
+}

@@ -1,11 +1,31 @@
 # Export products from InstaData → LanzyMart Online Shop
 
+## Export without SSMS
+
+`LanzyMart-Export.exe` runs the agreed product query and writes `lanzy-products-IMPORT-READY.csv` next to the program. SSMS is not required.
+
+1. Copy `LanzyMart-Export.exe` and `export-settings.json` onto the store PC (the same computer that has InstaData).
+2. Double-click `LanzyMart-Export.exe`.
+3. When the window says how many products were exported, import that CSV in the shop: **Admin → Import CSV → Publish**.
+
+The program signs in with Windows login and tries `(localdb)\MSSQLLocalDB` first (the instance in SSMS), then `.\SPAXET` and `.\SQLEXPRESS` if that one cannot be opened. To force one server, edit `export-settings.json` and set `"searchOtherServers"` to `false`. Fill `"user"` and `"password"` only when the database does not accept Windows login.
+
+If Windows SmartScreen appears, choose **More info → Run anyway**. The program is not code-signed.
+
+Rebuild from `tools/instadata-export` with:
+
+```
+GOOS=windows GOARCH=amd64 go build -ldflags "-s -w" -o ../../scripts/instadata-export/LanzyMart-Export.exe .
+```
+
 ## Files
 
 | File | When to use |
 | --- | --- |
-| `Export-LanzyMartOnlineShop-From-InstaData.sql` | Live/restored InstaData that has `inv.Item` (weighted items) |
-| `Export-LanzyMartOnlineShop-From-InstaData-NoInv.sql` | Same export if `inv.Item` is missing |
+| `LanzyMart-Export.exe` | Double-click export to the shop CSV |
+| `export-settings.json` | SQL Server instance, database, and output file name |
+| `Export-LanzyMartOnlineShop-From-InstaData.sql` | Same export in SSMS when `inv.Item` exists (weighted items) |
+| `Export-LanzyMartOnlineShop-From-InstaData-NoInv.sql` | Same export in SSMS if `inv.Item` is missing |
 
 Both queries return the exact columns expected by `lanzy-products-IMPORT-READY.csv`.
 
