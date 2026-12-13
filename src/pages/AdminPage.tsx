@@ -44,9 +44,14 @@ export function AdminPage() {
   const [githubToken, setGithubToken] = useState(
     () => sessionStorage.getItem(TOKEN_SESSION_KEY) || '',
   )
+  const githubTokenRef = useRef(githubToken)
+  githubTokenRef.current = githubToken
   const [publishing, setPublishing] = useState(false)
   /** Bumps on each publish so a slower older request cannot overwrite a newer catalog. */
   const publishGeneration = useRef(0)
+
+  const currentGithubToken = () =>
+    githubTokenRef.current.trim() || sessionStorage.getItem(TOKEN_SESSION_KEY)?.trim() || ''
 
   useEffect(() => {
     let cancelled = false
@@ -133,7 +138,8 @@ export function AdminPage() {
 
   const publishOverwrite = async (catalog: Product[]) => {
     if (publishing) return false
-    if (!githubToken.trim()) {
+    const token = currentGithubToken()
+    if (!token) {
       setMessage(t('githubTokenRequired'))
       return false
     }
@@ -148,9 +154,10 @@ export function AdminPage() {
     setPublishing(true)
     setMessage(t('publishingCatalog'))
     try {
-      sessionStorage.setItem(TOKEN_SESSION_KEY, githubToken.trim())
+      sessionStorage.setItem(TOKEN_SESSION_KEY, token)
+      setGithubToken(token)
       // Always publish the exact catalog passed in (uploaded CSV), never a stale React snapshot.
-      await publishCatalogToGitHub(catalog, githubToken)
+      await publishCatalogToGitHub(catalog, token)
       if (generation !== publishGeneration.current) return false
       replaceCatalog(catalog)
       setMessage(t('catalogPublished').replace('{count}', String(catalog.length)))
@@ -176,7 +183,8 @@ export function AdminPage() {
       // Full replace in this browser immediately (clears old local edits).
       replaceCatalog(parsed)
 
-      if (!githubToken.trim()) {
+      // Read the latest token after await — not the stale value from render start.
+      if (!currentGithubToken()) {
         setMessage(t('csvImportedLocalOnly').replace('{count}', String(parsed.length)))
         return
       }

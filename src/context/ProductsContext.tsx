@@ -29,11 +29,6 @@ type ProductsOverride = {
   deletes: string[]
 }
 
-type CatalogBaseSnapshot = {
-  updatedAt: string
-  products: Product[]
-}
-
 type ProductsContextValue = {
   products: Product[]
   productsById: Map<string, Product>
@@ -50,30 +45,6 @@ type ProductsContextValue = {
 const ProductsContext = createContext<ProductsContextValue | null>(null)
 
 const emptyOverride: ProductsOverride = { upserts: {}, deletes: [] }
-
-function readCatalogBase(): CatalogBaseSnapshot | null {
-  const snap = readJson<CatalogBaseSnapshot | null>(config.storageKeys.catalogBase, null)
-  if (!snap || !Array.isArray(snap.products) || snap.products.length === 0) return null
-  return {
-    updatedAt: snap.updatedAt || new Date().toISOString(),
-    products: snap.products.map(repairProduct),
-  }
-}
-
-/** Persist when possible; return false if storage rejected the write. */
-function writeCatalogBase(products: Product[]): boolean {
-  const snapshot: CatalogBaseSnapshot = {
-    updatedAt: new Date().toISOString(),
-    products,
-  }
-  try {
-    writeJson(config.storageKeys.catalogBase, snapshot)
-    return true
-  } catch {
-    // Leave any previous snapshot in place — do not delete the last good catalog.
-    return false
-  }
-}
 
 function applyOverride(base: Product[], override: ProductsOverride): Product[] {
   const deleted = new Set(override.deletes)
@@ -95,28 +66,22 @@ function applyOverride(base: Product[], override: ProductsOverride): Product[] {
 }
 
 export function ProductsProvider({ children }: { children: ReactNode }) {
-  const [baseProducts, setBaseProducts] = useState<Product[]>(() => readCatalogBase()?.products ?? [])
-  // True after CSV import/publish this session, or when a persisted snapshot exists.
-  // In-memory replace must win even if localStorage quota fails.
-  const [hasLocalBase, setHasLocalBase] = useState(() => Boolean(readCatalogBase()))
-  const hasLocalBaseRef = useRef(hasLocalBase)
-  hasLocalBaseRef.current = hasLocalBase
+  const [baseProducts, setBaseProducts] = useState<Product[]>([])
+  // Session-only: CSV import / publish replaces the catalog for this tab without filling localStorage.
+  const [hasLocalBase, setHasLocalBase] = useState(false)
+  const hasLocalBaseRef = useRef(false)
 
   const [override, setOverride] = useState<ProductsOverride>(() =>
     readJson(config.storageKeys.productsOverride, emptyOverride),
   )
-  const [loading, setLoading] = useState(() => !readCatalogBase())
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
     let cancelled = false
 
-    // Prefer a locally replaced catalog over a possibly stale CDN file.
-    // Do not require a successful localStorage write — in-memory baseProducts already hold the import.
     if (hasLocalBase) {
-      const local = readCatalogBase()
-      if (local) setBaseProducts(local.products)
       setLoading(false)
       setError(null)
       return () => {
@@ -134,17 +99,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
         return (await res.json()) as Product[]
       })
       .then((data) => {
-        if (cancelled) return
-        // Import may have landed (and may not have persisted) while this request was in flight.
-        if (hasLocalBaseRef.current) {
-          setLoading(false)
-          return
-        }
-        const latest = readCatalogBase()
-        if (latest) {
-          setBaseProducts(latest.products)
-          hasLocalBaseRef.current = true
-          setHasLocalBase(true)
+        if (cancelled || hasLocalBaseRef.current) {
           setLoading(false)
           return
         }
@@ -197,6 +152,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
 
   const resetOverrides = useCallback(() => {
     removeKey(config.storageKeys.productsOverride)
+    // Drop any legacy full-catalog snapshot from earlier builds.
     removeKey(config.storageKeys.catalogBase)
     setOverride(emptyOverride)
     hasLocalBaseRef.current = false
@@ -208,7 +164,6 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     const repaired = next.map(repairProduct)
     removeKey(config.storageKeys.productsOverride)
     setOverride(emptyOverride)
-    writeCatalogBase(repaired)
     // Mark local replace immediately so in-flight fetches cannot clobber this session.
     hasLocalBaseRef.current = true
     setHasLocalBase(true)

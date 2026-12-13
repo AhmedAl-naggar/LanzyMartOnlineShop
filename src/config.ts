@@ -50,8 +50,8 @@ export const config = {
     /** Incremental Admin edits (upsert/delete) layered on the base catalog */
     productsOverride: 'lanzymart.products.v1',
     /**
-     * Full catalog snapshot after CSV import / publish.
-     * Kept so a reload cannot silently revert to a stale products.json.
+     * Legacy key from an earlier build that stored the full catalog in localStorage.
+     * Cleared on reset; no longer written (avoids exhausting the ~5 MB quota).
      */
     catalogBase: 'lanzymart.catalog.base.v1',
     cart: 'lanzymart.cart.v1',
