@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -46,12 +45,10 @@ func run(dir string) int {
 		_ = db.Close()
 		cancel()
 		if err != nil {
-			lastErr = err
-			fmt.Printf("  %v\n", err)
-			if errors.Is(err, errNoProducts) && !settings.SearchOtherServers {
-				break
-			}
-			continue
+			// The instance opened. Another local SQL Server must not replace it.
+			lastErr = fmt.Errorf("%s: %w", server, err)
+			fmt.Printf("  %v\n", lastErr)
+			break
 		}
 		used = server
 		break

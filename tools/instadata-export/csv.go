@@ -102,12 +102,34 @@ func writeProductsCSV(path string, rows [][]string) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
-		return err
-	}
-	if err := os.Rename(tmpName, path); err != nil {
+	if err := replaceFile(tmpName, path); err != nil {
 		return err
 	}
 	success = true
+	return nil
+}
+
+// replaceFile puts tmpName at path. The previous file is moved aside first
+// and restored if the new name cannot be taken, so a failed replace does not
+// delete the last good CSV. Windows cannot rename onto an existing file.
+func replaceFile(tmpName, path string) error {
+	backup := path + ".bak"
+	_ = os.Remove(backup)
+	hadOriginal := true
+	if err := os.Rename(path, backup); err != nil {
+		if !os.IsNotExist(err) {
+			return err
+		}
+		hadOriginal = false
+	}
+	if err := os.Rename(tmpName, path); err != nil {
+		if hadOriginal {
+			_ = os.Rename(backup, path)
+		}
+		return err
+	}
+	if hadOriginal {
+		_ = os.Remove(backup)
+	}
 	return nil
 }

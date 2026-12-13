@@ -104,6 +104,9 @@ func TestWriteProductsCSVReplacesFile(t *testing.T) {
 	if len(matches) != 0 {
 		t.Fatalf("temp file left behind: %v", matches)
 	}
+	if _, err := os.Stat(path + ".bak"); !os.IsNotExist(err) {
+		t.Fatal("backup file was left behind")
+	}
 }
 
 func TestCandidateServers(t *testing.T) {
@@ -148,20 +151,37 @@ func TestLocalDBInstanceAndPipe(t *testing.T) {
 }
 
 func TestConnectionStringUsesWindowsAuth(t *testing.T) {
-	cs := connectionString(`.\SPAXET`, "InstaData", "", "")
+	cs := connectionString(`.\SPAXET`, "InstaData", "", "", "lpc")
 	if strings.Contains(strings.ToLower(cs), "user id=") {
 		t.Fatalf("blank user should use Windows auth: %s", cs)
 	}
-	if !strings.Contains(cs, "encrypt=disable") {
-		t.Fatalf("missing encrypt=disable: %s", cs)
+	if !strings.Contains(cs, "encrypt=disable") || !strings.Contains(cs, "protocol=lpc") {
+		t.Fatalf("connection string = %s", cs)
 	}
-	withUser := connectionString("localhost", "InstaData", "sa", "secret")
+	withUser := connectionString("localhost", "InstaData", "sa", "secret", "tcp")
 	if !strings.Contains(withUser, "user id=sa;password=secret") {
 		t.Fatalf("sql auth = %s", withUser)
 	}
-	pipe := connectionString(`\\.\pipe\LOCALDB#ABC\tsql\query`, "InstaData", "", "")
-	if !strings.Contains(pipe, "protocol=np") {
-		t.Fatalf("localdb pipe = %s", pipe)
+}
+
+func TestDialStringsPreferLocalTransports(t *testing.T) {
+	pipe := `\\.\pipe\LOCALDB#ABC\tsql\query`
+	got := dialStrings(pipe, "InstaData", "", "")
+	if len(got) != 1 || !strings.Contains(got[0], `server=np:`+pipe) {
+		t.Fatalf("localdb = %#v", got)
+	}
+	if strings.Contains(got[0], "protocol=") {
+		t.Fatalf("np: prefix already selects the pipe: %s", got[0])
+	}
+
+	servers := dialStrings(`.\SPAXET`, "InstaData", "", "")
+	if len(servers) != 3 {
+		t.Fatalf("attempts = %#v", servers)
+	}
+	for i, protocol := range []string{"lpc", "np", "tcp"} {
+		if !strings.Contains(servers[i], "protocol="+protocol) {
+			t.Fatalf("attempt %d = %s", i, servers[i])
+		}
 	}
 }
 
