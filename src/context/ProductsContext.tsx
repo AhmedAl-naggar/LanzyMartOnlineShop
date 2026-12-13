@@ -99,10 +99,8 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
         return (await res.json()) as Product[]
       })
       .then((data) => {
-        if (cancelled || hasLocalBaseRef.current) {
-          setLoading(false)
-          return
-        }
+        // A cancelled request must not clear loading for a newer reload still in flight.
+        if (cancelled || hasLocalBaseRef.current) return
         setBaseProducts(data.map(repairProduct))
         setLoading(false)
       })

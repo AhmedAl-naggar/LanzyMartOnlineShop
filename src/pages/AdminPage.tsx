@@ -45,13 +45,20 @@ export function AdminPage() {
     () => sessionStorage.getItem(TOKEN_SESSION_KEY) || '',
   )
   const githubTokenRef = useRef(githubToken)
-  githubTokenRef.current = githubToken
   const [publishing, setPublishing] = useState(false)
   /** Bumps on each publish so a slower older request cannot overwrite a newer catalog. */
   const publishGeneration = useRef(0)
 
-  const currentGithubToken = () =>
-    githubTokenRef.current.trim() || sessionStorage.getItem(TOKEN_SESSION_KEY)?.trim() || ''
+  const updateGithubToken = (value: string) => {
+    githubTokenRef.current = value
+    setGithubToken(value)
+    const trimmed = value.trim()
+    if (trimmed) sessionStorage.setItem(TOKEN_SESSION_KEY, trimmed)
+    else sessionStorage.removeItem(TOKEN_SESSION_KEY)
+  }
+
+  /** Latest field value, including a paste that happened while a CSV was still parsing. */
+  const currentGithubToken = () => githubTokenRef.current.trim()
 
   useEffect(() => {
     let cancelled = false
@@ -95,8 +102,7 @@ export function AdminPage() {
 
   const logout = () => {
     clearAdminSession()
-    sessionStorage.removeItem(TOKEN_SESSION_KEY)
-    setGithubToken('')
+    updateGithubToken('')
     setAuthed(false)
   }
 
@@ -154,8 +160,7 @@ export function AdminPage() {
     setPublishing(true)
     setMessage(t('publishingCatalog'))
     try {
-      sessionStorage.setItem(TOKEN_SESSION_KEY, token)
-      setGithubToken(token)
+      updateGithubToken(token)
       // Always publish the exact catalog passed in (uploaded CSV), never a stale React snapshot.
       await publishCatalogToGitHub(catalog, token)
       if (generation !== publishGeneration.current) return false
@@ -277,7 +282,7 @@ export function AdminPage() {
             id="github-token"
             type="password"
             value={githubToken}
-            onChange={(e) => setGithubToken(e.target.value)}
+            onChange={(e) => updateGithubToken(e.target.value)}
             autoComplete="off"
             placeholder={t('githubTokenPlaceholder')}
           />
