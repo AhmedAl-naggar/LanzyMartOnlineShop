@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"strings"
@@ -46,6 +47,7 @@ func loadSettings(path string) (Settings, bool, error) {
 		return Settings{}, false, err
 	}
 	settings := defaultSettings()
+	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
 	if err := json.Unmarshal(data, &settings); err != nil {
 		return Settings{}, true, err
 	}

@@ -26,19 +26,33 @@ func localDBInstanceName(server string) (string, bool) {
 }
 
 func parseInstancePipe(text string) string {
+	var fallback string
 	for _, line := range strings.Split(text, "\n") {
 		line = strings.TrimSpace(strings.TrimRight(line, "\r"))
-		const label = "instance pipe name:"
-		if len(line) < len(label) || !strings.EqualFold(line[:len(label)], label) {
+		pipe := pipePath(line)
+		if pipe == "" {
 			continue
 		}
-		pipe := strings.TrimSpace(line[len(label):])
-		if strings.HasPrefix(strings.ToLower(pipe), "np:") {
-			pipe = strings.TrimSpace(pipe[3:])
+		// Prefer the English label when it is present. A translated
+		// SqlLocalDB.exe still prints the same \\.\pipe\ path.
+		const label = "instance pipe name:"
+		if len(line) >= len(label) && strings.EqualFold(line[:len(label)], label) {
+			return pipe
 		}
-		return pipe
+		if fallback == "" {
+			fallback = pipe
+		}
 	}
-	return ""
+	return fallback
+}
+
+func pipePath(line string) string {
+	lower := strings.ToLower(line)
+	idx := strings.Index(lower, `\\.\pipe\`)
+	if idx < 0 {
+		return ""
+	}
+	return strings.TrimSpace(line[idx:])
 }
 
 func findSqlLocalDB() (string, error) {

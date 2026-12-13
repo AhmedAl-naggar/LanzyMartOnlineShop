@@ -164,6 +164,26 @@ func TestLocalDBInstanceAndPipe(t *testing.T) {
 	if pipe != `\\.\pipe\LOCALDB#ABC\tsql\query` {
 		t.Fatalf("pipe = %q", pipe)
 	}
+	translated := "الحالة: Running\r\nاسم الأنبوب: np:\\\\.\\pipe\\LOCALDB#XYZ\\tsql\\query\r\n"
+	pipe = parseInstancePipe(translated)
+	if pipe != `\\.\pipe\LOCALDB#XYZ\tsql\query` {
+		t.Fatalf("translated pipe = %q", pipe)
+	}
+}
+
+func TestLoadSettingsStripsBOM(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "export-settings.json")
+	body := append([]byte{0xEF, 0xBB, 0xBF}, []byte(`{"server":".\\SPAXET","database":"InstaData","outputFile":"out.csv","user":"","password":"","searchOtherServers":false}`)...)
+	if err := os.WriteFile(path, body, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	settings, existed, err := loadSettings(path)
+	if err != nil || !existed {
+		t.Fatalf("existed=%v err=%v", existed, err)
+	}
+	if settings.Server != `.\SPAXET` || settings.OutputFile != "out.csv" || settings.SearchOtherServers {
+		t.Fatalf("%+v", settings)
+	}
 }
 
 func TestConnectionStringUsesWindowsAuth(t *testing.T) {
