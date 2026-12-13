@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -69,12 +70,7 @@ function writeCatalogBase(products: Product[]): boolean {
     writeJson(config.storageKeys.catalogBase, snapshot)
     return true
   } catch {
-    // Quota or private mode — caller keeps the in-memory catalog for this session.
-    try {
-      removeKey(config.storageKeys.catalogBase)
-    } catch {
-      // ignore
-    }
+    // Leave any previous snapshot in place — do not delete the last good catalog.
     return false
   }
 }
@@ -103,6 +99,9 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
   // True after CSV import/publish this session, or when a persisted snapshot exists.
   // In-memory replace must win even if localStorage quota fails.
   const [hasLocalBase, setHasLocalBase] = useState(() => Boolean(readCatalogBase()))
+  const hasLocalBaseRef = useRef(hasLocalBase)
+  hasLocalBaseRef.current = hasLocalBase
+
   const [override, setOverride] = useState<ProductsOverride>(() =>
     readJson(config.storageKeys.productsOverride, emptyOverride),
   )
@@ -136,10 +135,15 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
       })
       .then((data) => {
         if (cancelled) return
-        // Another import may have landed while we were fetching.
+        // Import may have landed (and may not have persisted) while this request was in flight.
+        if (hasLocalBaseRef.current) {
+          setLoading(false)
+          return
+        }
         const latest = readCatalogBase()
         if (latest) {
           setBaseProducts(latest.products)
+          hasLocalBaseRef.current = true
           setHasLocalBase(true)
           setLoading(false)
           return
@@ -148,10 +152,9 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
         setLoading(false)
       })
       .catch(() => {
-        if (!cancelled) {
-          setError('load')
-          setLoading(false)
-        }
+        if (cancelled || hasLocalBaseRef.current) return
+        setError('load')
+        setLoading(false)
       })
 
     return () => {
@@ -196,6 +199,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     removeKey(config.storageKeys.productsOverride)
     removeKey(config.storageKeys.catalogBase)
     setOverride(emptyOverride)
+    hasLocalBaseRef.current = false
     setHasLocalBase(false)
     setReloadToken((n) => n + 1)
   }, [])
@@ -205,7 +209,8 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     removeKey(config.storageKeys.productsOverride)
     setOverride(emptyOverride)
     writeCatalogBase(repaired)
-    // Keep session catalog even when persistence fails — skip remote fetch via hasLocalBase.
+    // Mark local replace immediately so in-flight fetches cannot clobber this session.
+    hasLocalBaseRef.current = true
     setHasLocalBase(true)
     setBaseProducts(repaired)
     setLoading(false)
