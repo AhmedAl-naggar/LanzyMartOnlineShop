@@ -10,9 +10,16 @@ import {
   verifyAdminPassword,
 } from '../utils/adminAuth'
 import { downloadTextFile, parseProductsCsvFile, productsToCsv } from '../utils/csvCatalog'
-import { publishCatalogToGitHub } from '../utils/githubPublish'
+import { publishCashierLockToGitHub, publishCatalogToGitHub } from '../utils/githubPublish'
 import { formatPrice, productDisplayName } from '../utils/productName'
-import { readCashierLock, setCashierPassword, setCashierPasswordRequired } from '../utils/cashierAuth'
+import {
+  clearCashierSession,
+  hashCashierPassword,
+  loadSharedCashierLock,
+  readCashierLock,
+  rememberCashierLock,
+  type CashierLockSettings,
+} from '../utils/cashierAuth'
 
 const blankProduct = (): Product => ({
   id: `new-${crypto.randomUUID()}`,
@@ -47,9 +54,10 @@ export function AdminPage() {
     () => sessionStorage.getItem(TOKEN_SESSION_KEY) || '',
   )
   const [publishing, setPublishing] = useState(false)
-  const [cashierPasswordOn, setCashierPasswordOn] = useState(() => readCashierLock().enabled)
+  const [cashierLock, setCashierLock] = useState<CashierLockSettings>(() => readCashierLock())
   const [cashierPasswordDraft, setCashierPasswordDraft] = useState('')
   const [cashierNotice, setCashierNotice] = useState<string | null>(null)
+  const [cashierPublishing, setCashierPublishing] = useState(false)
 
   useEffect(() => {
     let cancelled = false
@@ -58,6 +66,21 @@ export function AdminPage() {
         setAuthed(ok)
         setAuthChecking(false)
       }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    loadSharedCashierLock().then((settings) => {
+      if (cancelled) return
+      setCashierLock((current) =>
+        Date.parse(settings.updatedAt) >= Date.parse(current.updatedAt || '') || !current.updatedAt
+          ? settings
+          : current,
+      )
     })
     return () => {
       cancelled = true
@@ -91,22 +114,56 @@ export function AdminPage() {
     setPassword('')
   }
 
+  const publishCashierLock = async (next: CashierLockSettings, notice: string) => {
+    const token = githubToken.trim()
+    if (!token) {
+      setCashierNotice(t('githubTokenRequired'))
+      return false
+    }
+    setCashierPublishing(true)
+    setCashierNotice(t('cashierSettingsPublishing'))
+    try {
+      await publishCashierLockToGitHub(next, token)
+      sessionStorage.setItem(TOKEN_SESSION_KEY, token)
+      rememberCashierLock(next)
+      setCashierLock(next)
+      setCashierNotice(notice)
+      return true
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : ''
+      setCashierNotice(`${t('cashierSettingsFailed')}${detail ? `: ${detail}` : ''}`)
+      return false
+    } finally {
+      setCashierPublishing(false)
+    }
+  }
+
   const onToggleCashierLock = (enabled: boolean) => {
-    setCashierPasswordRequired(enabled)
-    setCashierPasswordOn(enabled)
-    setCashierNotice(enabled ? t('cashierPasswordOn') : t('cashierPasswordOff'))
+    const next: CashierLockSettings = {
+      ...cashierLock,
+      enabled,
+      updatedAt: new Date().toISOString(),
+    }
+    void publishCashierLock(next, enabled ? t('cashierPasswordOn') : t('cashierPasswordOff'))
   }
 
   const onSaveCashierPassword = async (event: FormEvent) => {
     event.preventDefault()
-    const next = cashierPasswordDraft.trim()
-    if (next.length < 4) {
+    const nextPassword = cashierPasswordDraft.trim()
+    if (nextPassword.length < 4) {
       setCashierNotice(t('cashierPasswordTooShort'))
       return
     }
-    await setCashierPassword(next)
-    setCashierPasswordDraft('')
-    setCashierNotice(t('cashierPasswordSaved'))
+    const next: CashierLockSettings = {
+      ...cashierLock,
+      passwordHash: await hashCashierPassword(nextPassword),
+      updatedAt: new Date().toISOString(),
+    }
+    const published = await publishCashierLock(next, t('cashierPasswordSaved'))
+    if (published) {
+      clearCashierSession()
+      setCashierPasswordDraft('')
+    }
   }
 
   const logout = () => {
@@ -258,7 +315,8 @@ export function AdminPage() {
         <label className="checkbox-row">
           <input
             type="checkbox"
-            checked={cashierPasswordOn}
+            checked={cashierLock.enabled}
+            disabled={cashierPublishing}
             onChange={(e) => onToggleCashierLock(e.target.checked)}
           />
           {t('cashierPasswordRequired')}
@@ -271,10 +329,11 @@ export function AdminPage() {
             value={cashierPasswordDraft}
             onChange={(e) => setCashierPasswordDraft(e.target.value)}
             autoComplete="new-password"
+            disabled={cashierPublishing}
           />
         </div>
-        <button type="submit" className="btn btn-secondary">
-          {t('cashierPasswordSave')}
+        <button type="submit" className="btn btn-secondary" disabled={cashierPublishing}>
+          {cashierPublishing ? t('cashierSettingsPublishing') : t('cashierPasswordSave')}
         </button>
         {cashierNotice ? <p className="muted">{cashierNotice}</p> : null}
       </form>

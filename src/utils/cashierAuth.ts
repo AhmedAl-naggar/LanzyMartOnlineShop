@@ -2,13 +2,15 @@ import { config } from '../config'
 import { readJson, removeKey, writeJson } from './storage'
 
 export type CashierLockSettings = {
-  /** When false, Cashier opens without a password on this device. */
+  /** When false, Cashier opens without a password. */
   enabled: boolean
   /**
    * Salted SHA-256 of a cashier password set in Admin.
    * Null means Cashier still uses the Admin password.
    */
   passwordHash: string | null
+  /** When this copy was published. A newer timestamp wins across devices. */
+  updatedAt: string
 }
 
 const CASHIER_SALT = 'lanzymart-cashier-v1'
@@ -16,6 +18,7 @@ const CASHIER_SALT = 'lanzymart-cashier-v1'
 const DEFAULT_LOCK: CashierLockSettings = {
   enabled: true,
   passwordHash: null,
+  updatedAt: '',
 }
 
 async function sha256Hex(value: string): Promise<string> {
@@ -26,27 +29,55 @@ async function sha256Hex(value: string): Promise<string> {
     .join('')
 }
 
-export function readCashierLock(): CashierLockSettings {
-  const saved = readJson<Partial<CashierLockSettings> | null>(config.storageKeys.cashierLock, null)
-  if (!saved || typeof saved !== 'object') return { ...DEFAULT_LOCK }
+function timestamp(value: string): number {
+  const parsed = Date.parse(value)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+export function normalizeCashierLock(raw: Partial<CashierLockSettings> | null | undefined): CashierLockSettings {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_LOCK }
   return {
-    enabled: saved.enabled !== false,
-    passwordHash: typeof saved.passwordHash === 'string' && saved.passwordHash.length > 0 ? saved.passwordHash : null,
+    enabled: raw.enabled !== false,
+    passwordHash: typeof raw.passwordHash === 'string' && raw.passwordHash.length > 0 ? raw.passwordHash : null,
+    updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : '',
   }
 }
 
-function writeLock(next: CashierLockSettings): void {
-  writeJson(config.storageKeys.cashierLock, next)
+export function readCashierLock(): CashierLockSettings {
+  return normalizeCashierLock(readJson<Partial<CashierLockSettings> | null>(config.storageKeys.cashierLock, null))
 }
 
-export function setCashierPasswordRequired(enabled: boolean): void {
-  writeLock({ ...readCashierLock(), enabled })
+export function rememberCashierLock(settings: CashierLockSettings): void {
+  writeJson(config.storageKeys.cashierLock, normalizeCashierLock(settings))
 }
 
-export async function setCashierPassword(password: string): Promise<void> {
-  const passwordHash = await sha256Hex(`${CASHIER_SALT}${password}`)
-  writeLock({ ...readCashierLock(), passwordHash })
-  clearCashierSession()
+function cashierConfigUrl(): string {
+  const base = import.meta.env.BASE_URL || '/'
+  const prefix = base.endsWith('/') ? base : `${base}/`
+  return `${prefix}cashier.json?t=${Date.now()}`
+}
+
+/** Remote cashier.json wins when it is at least as new as this device's copy. */
+export async function loadSharedCashierLock(): Promise<CashierLockSettings> {
+  let remote: CashierLockSettings | null = null
+  try {
+    const res = await fetch(cashierConfigUrl(), { cache: 'no-store' })
+    if (res.ok) remote = normalizeCashierLock((await res.json()) as Partial<CashierLockSettings>)
+  } catch {
+    remote = null
+  }
+
+  const local = readCashierLock()
+  if (!remote) return local
+  if (timestamp(remote.updatedAt) >= timestamp(local.updatedAt)) {
+    rememberCashierLock(remote)
+    return remote
+  }
+  return local
+}
+
+export async function hashCashierPassword(password: string): Promise<string> {
+  return sha256Hex(`${CASHIER_SALT}${password}`)
 }
 
 async function expectedCashierSessionToken(): Promise<string> {
@@ -58,7 +89,7 @@ async function expectedCashierSessionToken(): Promise<string> {
 export async function verifyCashierPassword(password: string): Promise<boolean> {
   const custom = readCashierLock().passwordHash
   if (custom) {
-    const hash = await sha256Hex(`${CASHIER_SALT}${password}`)
+    const hash = await hashCashierPassword(password)
     return hash === custom
   }
   const hash = await sha256Hex(`${config.adminAuth.salt}${password}`)

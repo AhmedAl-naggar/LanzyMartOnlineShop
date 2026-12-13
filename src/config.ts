@@ -40,6 +40,7 @@ export const config = {
     branch: 'main',
     csvPath: 'lanzy-products-IMPORT-READY.csv',
     productsJsonPath: 'public/products.json',
+    cashierJsonPath: 'public/cashier.json',
   },
 
   /** Currency label shown next to prices */

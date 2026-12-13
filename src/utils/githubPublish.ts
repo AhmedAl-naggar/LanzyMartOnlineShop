@@ -1,5 +1,6 @@
 import { config } from '../config'
 import type { Product } from '../types'
+import type { CashierLockSettings } from './cashierAuth'
 import { productsToCsv } from './csvCatalog'
 import { utf8ToBase64 } from './encoding'
 
@@ -89,5 +90,30 @@ export async function publishCatalogToGitHub(products: Product[], token: string)
     `chore: sync products.json from admin (${stamp})`,
     trimmed,
     jsonSha,
+  )
+}
+
+/** Publish the cashier password switch so every device reads the same file after Pages redeploys. */
+export async function publishCashierLockToGitHub(settings: CashierLockSettings, token: string): Promise<void> {
+  const trimmed = token.trim()
+  if (!trimmed) throw new Error('missing-token')
+
+  const body = `${JSON.stringify(
+    {
+      enabled: settings.enabled,
+      passwordHash: settings.passwordHash,
+      updatedAt: settings.updatedAt,
+    },
+    null,
+    2,
+  )}\n`
+  const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ')
+  const sha = await getFileSha(config.catalogSync.cashierJsonPath, trimmed)
+  await putFile(
+    config.catalogSync.cashierJsonPath,
+    body,
+    `chore: sync cashier settings from admin (${stamp})`,
+    trimmed,
+    sha,
   )
 }
