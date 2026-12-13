@@ -88,7 +88,7 @@
   bottom: 0;
   z-index: 45;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 0.25rem;
   padding: 0.55rem 0.75rem calc(0.55rem + var(--safe-bottom));
   background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
@@ -262,10 +262,27 @@
   border-color: color-mix(in srgb, var(--brand) 40%, var(--border));
 }
 
+.product-card-link {
+  min-width: 0;
+  color: inherit;
+}
+
 .product-card h3 {
   margin: 0 0 0.25rem;
   font-size: 1rem;
   line-height: 1.35;
+}
+
+.product-card-side {
+  display: grid;
+  justify-items: end;
+  gap: 0.4rem;
+}
+
+.product-add-btn {
+  min-height: 36px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.85rem;
 }
 
 .product-meta {

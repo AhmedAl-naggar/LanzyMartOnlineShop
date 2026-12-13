@@ -3,6 +3,67 @@ import type { CartItem, Language, OrderCustomer, Product } from '../types'
 import { toWhatsAppDigits } from './phone'
 import { formatPrice, productDisplayName } from './productName'
 
+export type ReceiptLine = {
+  name: string
+  barcode: string
+  quantity: number
+  unitPrice: number
+}
+
+export function buildWhatsAppUrl(phone: string, text: string): string {
+  const digits = toWhatsAppDigits(phone)
+  return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+}
+
+/** Plain-text receipt for WhatsApp (customer + store get the same body). */
+export function buildReceiptText(
+  lines: ReceiptLine[],
+  customerPhone: string,
+  lang: Language,
+  customerName = '',
+): string {
+  const when = new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', {
+    timeZone: 'Africa/Cairo',
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(new Date())
+
+  const out: string[] = []
+  if (lang === 'ar') {
+    out.push(config.brandNameAr)
+    out.push('إيصال مبيعات')
+    out.push(when)
+    out.push('----------------')
+  } else {
+    out.push(config.brandName)
+    out.push('Sales receipt')
+    out.push(when)
+    out.push('----------------')
+  }
+
+  let total = 0
+  lines.forEach((line, index) => {
+    const lineTotal = line.unitPrice * line.quantity
+    total += lineTotal
+    const price = formatPrice(lineTotal, config.currency, lang)
+    out.push(`${index + 1}. ${line.name}`)
+    out.push(`   × ${line.quantity}  ${price}`)
+    if (line.barcode) out.push(`   ${line.barcode}`)
+  })
+
+  out.push('----------------')
+  out.push(
+    lang === 'ar'
+      ? `الإجمالي: ${formatPrice(total, config.currency, lang)}`
+      : `Total: ${formatPrice(total, config.currency, lang)}`,
+  )
+  if (customerName.trim()) {
+    out.push(lang === 'ar' ? `العميل: ${customerName.trim()}` : `Customer: ${customerName.trim()}`)
+  }
+  out.push(lang === 'ar' ? `هاتف العميل: ${customerPhone.trim()}` : `Customer phone: ${customerPhone.trim()}`)
+  return out.join('\n')
+}
+
 export function buildWhatsAppOrderUrl(
   items: CartItem[],
   productsById: Map<string, Product>,
@@ -51,6 +112,5 @@ export function buildWhatsAppOrderUrl(
       : `Total: ${formatPrice(total, config.currency, lang)}`,
   )
 
-  const text = encodeURIComponent(lines.join('\n'))
-  return `https://wa.me/${toWhatsAppDigits(config.whatsappNumber)}?text=${text}`
+  return buildWhatsAppUrl(config.whatsappNumber, lines.join('\n'))
 }

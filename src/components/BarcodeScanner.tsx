@@ -5,14 +5,18 @@ import { useSettings } from '../context/SettingsContext'
 type Props = {
   onScan: (code: string) => void
   onClose: () => void
+  /** Keep the camera open and emit another scan after a short pause (cashier batch). */
+  continuous?: boolean
 }
 
 const READER_ID = 'barcode-reader'
 
-export function BarcodeScanner({ onScan, onClose }: Props) {
+export function BarcodeScanner({ onScan, onClose, continuous = false }: Props) {
   const { t } = useSettings()
   const scannerRef = useRef<Html5Qrcode | null>(null)
   const handledRef = useRef(false)
+  const lastCodeRef = useRef('')
+  const lastAtRef = useRef(0)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -37,6 +41,14 @@ export function BarcodeScanner({ onScan, onClose }: Props) {
           { facingMode: 'environment' },
           { fps: 10, qrbox: { width: 260, height: 160 }, aspectRatio: 1.777 },
           (decodedText) => {
+            const now = Date.now()
+            if (continuous) {
+              if (decodedText === lastCodeRef.current && now - lastAtRef.current < 1200) return
+              lastCodeRef.current = decodedText
+              lastAtRef.current = now
+              onScan(decodedText)
+              return
+            }
             if (handledRef.current) return
             handledRef.current = true
             onScan(decodedText)
@@ -68,7 +80,7 @@ export function BarcodeScanner({ onScan, onClose }: Props) {
 
       void cleanup()
     }
-  }, [onScan, t])
+  }, [continuous, onScan, t])
 
   return (
     <div className="scanner-panel fade-up">
