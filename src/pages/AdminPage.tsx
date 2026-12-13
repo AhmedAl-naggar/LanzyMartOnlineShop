@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { config } from '../config'
 import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
@@ -45,6 +45,8 @@ export function AdminPage() {
     () => sessionStorage.getItem(TOKEN_SESSION_KEY) || '',
   )
   const [publishing, setPublishing] = useState(false)
+  /** Bumps on each publish so a slower older request cannot overwrite a newer catalog. */
+  const publishGeneration = useRef(0)
 
   useEffect(() => {
     let cancelled = false
@@ -130,6 +132,7 @@ export function AdminPage() {
   }
 
   const publishOverwrite = async (catalog: Product[]) => {
+    if (publishing) return false
     if (!githubToken.trim()) {
       setMessage(t('githubTokenRequired'))
       return false
@@ -141,26 +144,29 @@ export function AdminPage() {
     const confirmText = t('confirmPublish').replace('{count}', String(catalog.length))
     if (!window.confirm(confirmText)) return false
 
+    const generation = ++publishGeneration.current
     setPublishing(true)
     setMessage(t('publishingCatalog'))
     try {
       sessionStorage.setItem(TOKEN_SESSION_KEY, githubToken.trim())
       // Always publish the exact catalog passed in (uploaded CSV), never a stale React snapshot.
       await publishCatalogToGitHub(catalog, githubToken)
+      if (generation !== publishGeneration.current) return false
       replaceCatalog(catalog)
       setMessage(t('catalogPublished').replace('{count}', String(catalog.length)))
       return true
     } catch (error) {
+      if (generation !== publishGeneration.current) return false
       const detail = error instanceof Error ? error.message : ''
       setMessage(`${t('catalogPublishFailed')}${detail ? `: ${detail}` : ''}`)
       return false
     } finally {
-      setPublishing(false)
+      if (generation === publishGeneration.current) setPublishing(false)
     }
   }
 
   const onImportCsv = async (file: File | null) => {
-    if (!file) return
+    if (!file || publishing) return
     try {
       const parsed = await parseProductsCsvFile(file)
       if (!parsed.length) {
@@ -184,6 +190,7 @@ export function AdminPage() {
   }
 
   const onPublish = async () => {
+    if (publishing) return
     await publishOverwrite(products)
   }
 
@@ -227,12 +234,16 @@ export function AdminPage() {
         <button type="button" className="btn btn-ghost" onClick={onExportCsv}>
           {t('exportCsv')}
         </button>
-        <label className="btn btn-ghost" style={{ cursor: 'pointer' }}>
+        <label
+          className="btn btn-ghost"
+          style={{ cursor: publishing ? 'not-allowed' : 'pointer', opacity: publishing ? 0.6 : 1 }}
+        >
           {t('importCsv')}
           <input
             type="file"
             accept=".csv,text/csv"
             hidden
+            disabled={publishing}
             onChange={(e) => {
               void onImportCsv(e.target.files?.[0] ?? null)
               e.target.value = ''
