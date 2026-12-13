@@ -1,4 +1,4 @@
-import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react'
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { ProductCard } from '../components/ProductCard'
 import { StoreInfo } from '../components/StoreInfo'
 
@@ -16,6 +16,11 @@ export function HomePage() {
   const name = brandDisplayName(language)
   const { products, loading, error, reload } = useProducts()
   const { addItem } = useCart()
+  const productsRef = useRef(products)
+  const loadingRef = useRef(loading)
+  const pendingScan = useRef<string | null>(null)
+  productsRef.current = products
+  loadingRef.current = loading
   const [query, setQuery] = useState('')
   const [scanning, setScanning] = useState(false)
   const [scanNote, setScanNote] = useState<string | null>(null)
@@ -29,7 +34,12 @@ export function HomePage() {
   const handleScan = (code: string) => {
     setScanning(false)
     setQuery(code)
-    const match = findByBarcode(products, code)
+    if (loadingRef.current || productsRef.current.length === 0) {
+      pendingScan.current = code
+      setScanNote(t('loading'))
+      return
+    }
+    const match = findByBarcode(productsRef.current, code)
     if (match) {
       addItem(match.id)
       setScanNote(t('added'))
@@ -37,6 +47,20 @@ export function HomePage() {
     }
     setScanNote(t('notFound'))
   }
+
+  useEffect(() => {
+    if (loading || pendingScan.current == null) return
+    if (products.length === 0 && !error) return
+    const code = pendingScan.current
+    pendingScan.current = null
+    const match = findByBarcode(products, code)
+    if (match) {
+      addItem(match.id)
+      setScanNote(t('added'))
+      return
+    }
+    setScanNote(t('notFound'))
+  }, [loading, products, error, addItem, t])
 
   return (
     <section>

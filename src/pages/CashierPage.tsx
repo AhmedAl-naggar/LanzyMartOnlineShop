@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { config } from '../config'
 import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
@@ -19,7 +19,12 @@ type SaleLine = {
 
 export function CashierPage() {
   const { t, language } = useSettings()
-  const { products, loading } = useProducts()
+  const { products, loading, error: catalogError } = useProducts()
+  const productsRef = useRef(products)
+  const loadingRef = useRef(loading)
+  const pendingScans = useRef<string[]>([])
+  productsRef.current = products
+  loadingRef.current = loading
   const [scanning, setScanning] = useState(false)
   const [query, setQuery] = useState('')
   const [lines, setLines] = useState<SaleLine[]>([])
@@ -54,16 +59,40 @@ export function CashierPage() {
       if (quantity <= 0) return prev.filter((line) => line.product.id !== id)
       return prev.map((line) => (line.product.id === id ? { ...line, quantity } : line))
     })
+    setSentLinks(null)
   }
 
-  const onScan = (code: string) => {
-    const match = findByBarcode(products, code)
+  const applyCode = (code: string) => {
+    if (loadingRef.current || productsRef.current.length === 0) {
+      pendingScans.current.push(code)
+      setNotice(t('loading'))
+      return
+    }
+    const match = findByBarcode(productsRef.current, code)
     if (!match) {
       setNotice(t('cashierUnknown').replace('{code}', code))
       return
     }
     addProduct(match)
   }
+
+  const onScan = (code: string) => {
+    applyCode(code)
+  }
+
+  useEffect(() => {
+    if (loading) return
+    if (products.length === 0 && !catalogError) return
+    const queued = pendingScans.current.splice(0)
+    if (!queued.length) return
+    let unknown: string | null = null
+    for (const code of queued) {
+      const match = findByBarcode(products, code)
+      if (match) addProduct(match)
+      else unknown = code
+    }
+    if (unknown) setNotice(t('cashierUnknown').replace('{code}', unknown))
+  }, [loading, products, catalogError, t])
 
   const onSend = (event: FormEvent) => {
     event.preventDefault()
@@ -208,7 +237,10 @@ export function CashierPage() {
           <input
             id="cashier-name"
             value={customerName}
-            onChange={(e) => setCustomerName(e.target.value)}
+            onChange={(e) => {
+              setCustomerName(e.target.value)
+              setSentLinks(null)
+            }}
             autoComplete="name"
           />
         </div>
@@ -219,7 +251,10 @@ export function CashierPage() {
             type="tel"
             inputMode="tel"
             value={customerPhone}
-            onChange={(e) => setCustomerPhone(e.target.value)}
+            onChange={(e) => {
+              setCustomerPhone(e.target.value)
+              setSentLinks(null)
+            }}
             placeholder="01xxxxxxxxx"
             required
           />

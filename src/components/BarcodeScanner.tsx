@@ -17,6 +17,8 @@ export function BarcodeScanner({ onScan, onClose, continuous = false }: Props) {
   const handledRef = useRef(false)
   const lastCodeRef = useRef('')
   const lastAtRef = useRef(0)
+  const onScanRef = useRef(onScan)
+  onScanRef.current = onScan
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -43,15 +45,20 @@ export function BarcodeScanner({ onScan, onClose, continuous = false }: Props) {
           (decodedText) => {
             const now = Date.now()
             if (continuous) {
-              if (decodedText === lastCodeRef.current && now - lastAtRef.current < 1200) return
+              // Same code still in frame: refresh the timestamp and do not add again.
+              // A new count happens only after the code has left the camera (~600ms).
+              if (decodedText === lastCodeRef.current && now - lastAtRef.current < 600) {
+                lastAtRef.current = now
+                return
+              }
               lastCodeRef.current = decodedText
               lastAtRef.current = now
-              onScan(decodedText)
+              onScanRef.current(decodedText)
               return
             }
             if (handledRef.current) return
             handledRef.current = true
-            onScan(decodedText)
+            onScanRef.current(decodedText)
           },
           () => undefined,
         )
@@ -80,7 +87,7 @@ export function BarcodeScanner({ onScan, onClose, continuous = false }: Props) {
 
       void cleanup()
     }
-  }, [continuous, onScan, t])
+  }, [continuous, t])
 
   return (
     <div className="scanner-panel fade-up">
