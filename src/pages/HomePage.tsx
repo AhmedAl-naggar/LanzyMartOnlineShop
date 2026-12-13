@@ -10,6 +10,7 @@ import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
 import { brandAsset, brandDisplayName } from '../utils/brand'
 import { findByBarcode, searchProducts } from '../utils/search'
+import { playScanBeep, primeScanBeep } from '../utils/scanBeep'
 
 export function HomePage() {
   const { t, language, theme } = useSettings()
@@ -41,6 +42,7 @@ export function HomePage() {
     }
     const match = findByBarcode(productsRef.current, code)
     if (match) {
+      playScanBeep()
       addItem(match.id)
       setScanNote(t('added'))
       return
@@ -55,6 +57,7 @@ export function HomePage() {
     pendingScan.current = null
     const match = findByBarcode(products, code)
     if (match) {
+      playScanBeep()
       addItem(match.id)
       setScanNote(t('added'))
       return
@@ -98,7 +101,10 @@ export function HomePage() {
         <button
           type="button"
           className="btn btn-primary"
-          onClick={() => setScanning((v) => !v)}
+          onClick={() => {
+            primeScanBeep()
+            setScanning((v) => !v)
+          }}
         >
           {scanning ? t('stopScan') : t('scanBarcode')}
         </button>

@@ -7,6 +7,14 @@ import { findByBarcode, searchProducts } from '../utils/search'
 import { formatPrice, productDisplayName } from '../utils/productName'
 import { toWhatsAppDigits } from '../utils/phone'
 import { buildReceiptText, buildWhatsAppUrl } from '../utils/whatsapp'
+import {
+  clearCashierSession,
+  isCashierSessionValid,
+  persistCashierSession,
+  readCashierLock,
+  verifyCashierPassword,
+} from '../utils/cashierAuth'
+import { playScanBeep, primeScanBeep } from '../utils/scanBeep'
 
 const BarcodeScanner = lazy(() =>
   import('../components/BarcodeScanner').then((m) => ({ default: m.BarcodeScanner })),
@@ -33,6 +41,11 @@ export function CashierPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [touched, setTouched] = useState(false)
   const [sentLinks, setSentLinks] = useState<{ customer: string; store: string } | null>(null)
+  const [lockChecking, setLockChecking] = useState(true)
+  const [unlocked, setUnlocked] = useState(false)
+  const [passwordOn, setPasswordOn] = useState(true)
+  const [gatePassword, setGatePassword] = useState('')
+  const [loginError, setLoginError] = useState(false)
 
   const results = useMemo(() => searchProducts(products, query, 8), [products, query])
 
@@ -73,6 +86,7 @@ export function CashierPage() {
       setNotice(t('cashierUnknown').replace('{code}', code))
       return
     }
+    playScanBeep()
     addProduct(match)
   }
 
@@ -88,8 +102,10 @@ export function CashierPage() {
     let unknown: string | null = null
     for (const code of queued) {
       const match = findByBarcode(products, code)
-      if (match) addProduct(match)
-      else unknown = code
+      if (match) {
+        playScanBeep()
+        addProduct(match)
+      } else unknown = code
     }
     if (unknown) setNotice(t('cashierUnknown').replace('{code}', unknown))
   }, [loading, products, catalogError, t])
@@ -121,6 +137,46 @@ export function CashierPage() {
     setNotice(t('cashierSentHint'))
   }
 
+  useEffect(() => {
+    let cancelled = false
+    const settings = readCashierLock()
+    if (!settings.enabled) {
+      setPasswordOn(false)
+      setUnlocked(true)
+      setLockChecking(false)
+      return
+    }
+    setPasswordOn(true)
+    isCashierSessionValid().then((ok) => {
+      if (cancelled) return
+      setUnlocked(ok)
+      setLockChecking(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const login = async (event: FormEvent) => {
+    event.preventDefault()
+    const ok = await verifyCashierPassword(gatePassword)
+    if (!ok) {
+      setLoginError(true)
+      return
+    }
+    await persistCashierSession(gatePassword)
+    setUnlocked(true)
+    setLoginError(false)
+    setGatePassword('')
+  }
+
+  const logout = () => {
+    clearCashierSession()
+    setUnlocked(false)
+    setGatePassword('')
+    setLoginError(false)
+  }
+
   const newSale = () => {
     setLines([])
     setCustomerPhone('')
@@ -131,9 +187,46 @@ export function CashierPage() {
     setQuery('')
   }
 
+  if (lockChecking) {
+    return <p className="muted">{t('loading')}</p>
+  }
+
+  if (!unlocked) {
+    return (
+      <section className="surface" style={{ padding: '1.2rem', maxWidth: 420, margin: '0 auto' }}>
+        <h1 className="page-title">{t('cashierLogin')}</h1>
+        <form onSubmit={(event) => void login(event)}>
+          <div className="field">
+            <label htmlFor="cashier-password">{t('password')}</label>
+            <input
+              id="cashier-password"
+              type="password"
+              value={gatePassword}
+              onChange={(e) => setGatePassword(e.target.value)}
+              autoComplete="current-password"
+            />
+            {loginError ? <span className="field-error">{t('wrongPassword')}</span> : null}
+          </div>
+          <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
+            {t('login')}
+          </button>
+        </form>
+      </section>
+    )
+  }
+
   return (
     <section className="fade-up">
-      <h1 className="page-title">{t('cashier')}</h1>
+      <div className="admin-toolbar">
+        <h1 className="page-title" style={{ flex: 1, margin: 0 }}>
+          {t('cashier')}
+        </h1>
+        {passwordOn ? (
+          <button type="button" className="btn btn-ghost" onClick={logout}>
+            {t('logout')}
+          </button>
+        ) : null}
+      </div>
       <p className="page-subtitle">{t('cashierLead')}</p>
 
       <div className="search-bar">
@@ -149,7 +242,14 @@ export function CashierPage() {
             autoComplete="off"
           />
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setScanning((v) => !v)}>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => {
+            primeScanBeep()
+            setScanning((v) => !v)
+          }}
+        >
           {scanning ? t('stopScan') : t('scanBarcode')}
         </button>
       </div>
