@@ -30,6 +30,9 @@
   Notes
   -----
   - One row per default-sale barcode (defult_sale = 1).
+  - If the same barcode has several default-sale units, keep the highest SalePrice
+    (price1) among units that still have a non-empty Arabic name; ties break to
+    the newest unit id.
   - Sku is set to the barcode (avoids short numeric SKU collisions).
   - InitialQuantity is always 0 (do a physical count separately).
   - NameEn / Category / Supplier are left blank (InstaData usually has Arabic names only).
@@ -84,10 +87,14 @@ WHERE NULLIF(LTRIM(RTRIM(u.barcode)), N'') IS NOT NULL
   AND ISNULL(a.item_ar, N'') <> N''
   AND u.defult_sale = 1
   AND u.id = (
-        SELECT MIN(u2.id)
+        SELECT TOP (1) u2.id
         FROM dbo.item_unit AS u2
+        INNER JOIN dbo.item_add AS a2
+            ON a2.code = u2.code
         WHERE LTRIM(RTRIM(u2.barcode)) = LTRIM(RTRIM(u.barcode))
           AND u2.defult_sale = 1
+          AND ISNULL(a2.item_ar, N'') <> N''
+        ORDER BY ISNULL(u2.price1, 0) DESC, u2.id DESC
       )
 ORDER BY a.code, u.id;
 GO
