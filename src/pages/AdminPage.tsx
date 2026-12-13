@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { config } from '../config'
 import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
@@ -33,8 +33,7 @@ const TOKEN_SESSION_KEY = 'lanzymart.github.token.session'
 
 export function AdminPage() {
   const { t, language } = useSettings()
-  const { products, upsertProduct, deleteProduct, resetOverrides, replaceCatalog, reload } =
-    useProducts()
+  const { products, upsertProduct, deleteProduct, resetOverrides, replaceCatalog } = useProducts()
   const [authChecking, setAuthChecking] = useState(true)
   const [authed, setAuthed] = useState(false)
   const [password, setPassword] = useState('')
@@ -45,7 +44,21 @@ export function AdminPage() {
   const [githubToken, setGithubToken] = useState(
     () => sessionStorage.getItem(TOKEN_SESSION_KEY) || '',
   )
+  const githubTokenRef = useRef(githubToken)
   const [publishing, setPublishing] = useState(false)
+  /** Bumps on each publish so a slower older request cannot overwrite a newer catalog. */
+  const publishGeneration = useRef(0)
+
+  const updateGithubToken = (value: string) => {
+    githubTokenRef.current = value
+    setGithubToken(value)
+    const trimmed = value.trim()
+    if (trimmed) sessionStorage.setItem(TOKEN_SESSION_KEY, trimmed)
+    else sessionStorage.removeItem(TOKEN_SESSION_KEY)
+  }
+
+  /** Latest field value, including a paste that happened while a CSV was still parsing. */
+  const currentGithubToken = () => githubTokenRef.current.trim()
 
   useEffect(() => {
     let cancelled = false
@@ -89,8 +102,7 @@ export function AdminPage() {
 
   const logout = () => {
     clearAdminSession()
-    sessionStorage.removeItem(TOKEN_SESSION_KEY)
-    setGithubToken('')
+    updateGithubToken('')
     setAuthed(false)
   }
 
@@ -130,42 +142,69 @@ export function AdminPage() {
     setMessage(t('csvExported'))
   }
 
+  const publishOverwrite = async (catalog: Product[]) => {
+    if (publishing) return false
+    const token = currentGithubToken()
+    if (!token) {
+      setMessage(t('githubTokenRequired'))
+      return false
+    }
+    if (!catalog.length) {
+      setMessage(t('csvImportEmpty'))
+      return false
+    }
+    const confirmText = t('confirmPublish').replace('{count}', String(catalog.length))
+    if (!window.confirm(confirmText)) return false
+
+    const generation = ++publishGeneration.current
+    setPublishing(true)
+    setMessage(t('publishingCatalog'))
+    try {
+      updateGithubToken(token)
+      // Always publish the exact catalog passed in (uploaded CSV), never a stale React snapshot.
+      await publishCatalogToGitHub(catalog, token)
+      if (generation !== publishGeneration.current) return false
+      replaceCatalog(catalog)
+      setMessage(t('catalogPublished').replace('{count}', String(catalog.length)))
+      return true
+    } catch (error) {
+      if (generation !== publishGeneration.current) return false
+      const detail = error instanceof Error ? error.message : ''
+      setMessage(`${t('catalogPublishFailed')}${detail ? `: ${detail}` : ''}`)
+      return false
+    } finally {
+      if (generation === publishGeneration.current) setPublishing(false)
+    }
+  }
+
   const onImportCsv = async (file: File | null) => {
-    if (!file) return
+    if (!file || publishing) return
     try {
       const parsed = await parseProductsCsvFile(file)
       if (!parsed.length) {
         setMessage(t('csvImportEmpty'))
         return
       }
+      // Full replace in this browser immediately (clears old local edits).
       replaceCatalog(parsed)
+
+      // Read the latest token after await — not the stale value from render start.
+      if (!currentGithubToken()) {
+        setMessage(t('csvImportedLocalOnly').replace('{count}', String(parsed.length)))
+        return
+      }
+
+      // With a token, overwrite shared CSV + products.json so every device matches the upload.
       setMessage(t('csvImported').replace('{count}', String(parsed.length)))
+      await publishOverwrite(parsed)
     } catch {
       setMessage(t('csvImportFailed'))
     }
   }
 
   const onPublish = async () => {
-    if (!githubToken.trim()) {
-      setMessage(t('githubTokenRequired'))
-      return
-    }
-    if (!window.confirm(t('confirmPublish'))) return
-
-    setPublishing(true)
-    setMessage(t('publishingCatalog'))
-    try {
-      sessionStorage.setItem(TOKEN_SESSION_KEY, githubToken.trim())
-      await publishCatalogToGitHub(products, githubToken)
-      replaceCatalog(products)
-      setMessage(t('catalogPublished'))
-      window.setTimeout(() => reload(), 2500)
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : ''
-      setMessage(`${t('catalogPublishFailed')}${detail ? `: ${detail}` : ''}`)
-    } finally {
-      setPublishing(false)
-    }
+    if (publishing) return
+    await publishOverwrite(products)
   }
 
   if (authChecking) {
@@ -208,12 +247,16 @@ export function AdminPage() {
         <button type="button" className="btn btn-ghost" onClick={onExportCsv}>
           {t('exportCsv')}
         </button>
-        <label className="btn btn-ghost" style={{ cursor: 'pointer' }}>
+        <label
+          className="btn btn-ghost"
+          style={{ cursor: publishing ? 'not-allowed' : 'pointer', opacity: publishing ? 0.6 : 1 }}
+        >
           {t('importCsv')}
           <input
             type="file"
             accept=".csv,text/csv"
             hidden
+            disabled={publishing}
             onChange={(e) => {
               void onImportCsv(e.target.files?.[0] ?? null)
               e.target.value = ''
@@ -239,7 +282,7 @@ export function AdminPage() {
             id="github-token"
             type="password"
             value={githubToken}
-            onChange={(e) => setGithubToken(e.target.value)}
+            onChange={(e) => updateGithubToken(e.target.value)}
             autoComplete="off"
             placeholder={t('githubTokenPlaceholder')}
           />

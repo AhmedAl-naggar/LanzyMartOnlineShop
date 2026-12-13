@@ -64,10 +64,14 @@ async function putFile(path: string, content: string, message: string, token: st
   }
 }
 
-/** Publish the current catalog to the repo CSV + products.json so every device picks it up after Pages redeploys. */
+/**
+ * Fully overwrite the shared catalog files on GitHub with this product list.
+ * Both the import CSV and public/products.json are replaced (not merged).
+ */
 export async function publishCatalogToGitHub(products: Product[], token: string): Promise<void> {
   const trimmed = token.trim()
   if (!trimmed) throw new Error('missing-token')
+  if (!products.length) throw new Error('empty-catalog')
 
   const csv = productsToCsv(products)
   const json = `${JSON.stringify(products)}\n`
@@ -76,17 +80,18 @@ export async function publishCatalogToGitHub(products: Product[], token: string)
   const csvSha = await getFileSha(config.catalogSync.csvPath, trimmed)
   const jsonSha = await getFileSha(config.catalogSync.productsJsonPath, trimmed)
 
+  // CSV first so Pages `convert-csv` and the committed JSON stay aligned after deploy.
   await putFile(
     config.catalogSync.csvPath,
     csv,
-    `chore: sync product catalog from admin (${stamp})`,
+    `chore: overwrite product catalog from admin (${stamp})`,
     trimmed,
     csvSha,
   )
   await putFile(
     config.catalogSync.productsJsonPath,
     json,
-    `chore: sync products.json from admin (${stamp})`,
+    `chore: overwrite products.json from admin (${stamp})`,
     trimmed,
     jsonSha,
   )

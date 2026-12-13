@@ -47,7 +47,13 @@ export const config = {
 
   /** localStorage keys */
   storageKeys: {
+    /** Incremental Admin edits (upsert/delete) layered on the base catalog */
     productsOverride: 'lanzymart.products.v1',
+    /**
+     * Legacy key from an earlier build that stored the full catalog in localStorage.
+     * Cleared on reset; no longer written (avoids exhausting the ~5 MB quota).
+     */
+    catalogBase: 'lanzymart.catalog.base.v1',
     cart: 'lanzymart.cart.v1',
     theme: 'lanzymart.theme',
     language: 'lanzymart.lang',

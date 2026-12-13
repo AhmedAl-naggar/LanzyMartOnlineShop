@@ -106,7 +106,8 @@ export function parseProductsCsv(raw: string): Product[] {
   if (lines.length < 2) return []
 
   const headers = parseCsvLine(lines[0])
-  const products: Product[] = []
+  // Last row wins for a given barcode/sku so a full CSV replace stays one product per id.
+  const byId = new Map<string, Product>()
 
   for (let i = 1; i < lines.length; i++) {
     const values = parseCsvLine(lines[i])
@@ -115,7 +116,7 @@ export function parseProductsCsv(raw: string): Product[] {
     const sku = repairMojibake(String(row.Sku || '').trim())
     const id = barcode || sku || `row-${i}`
 
-    products.push({
+    byId.set(id, {
       id,
       barcode: barcode || sku,
       sku: sku || barcode,
@@ -132,7 +133,7 @@ export function parseProductsCsv(raw: string): Product[] {
     })
   }
 
-  return products
+  return Array.from(byId.values())
 }
 
 export async function parseProductsCsvFile(file: File): Promise<Product[]> {

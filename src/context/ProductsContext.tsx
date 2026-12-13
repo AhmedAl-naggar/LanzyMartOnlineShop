@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -66,6 +67,10 @@ function applyOverride(base: Product[], override: ProductsOverride): Product[] {
 
 export function ProductsProvider({ children }: { children: ReactNode }) {
   const [baseProducts, setBaseProducts] = useState<Product[]>([])
+  // Session-only: CSV import / publish replaces the catalog for this tab without filling localStorage.
+  const [hasLocalBase, setHasLocalBase] = useState(false)
+  const hasLocalBaseRef = useRef(false)
+
   const [override, setOverride] = useState<ProductsOverride>(() =>
     readJson(config.storageKeys.productsOverride, emptyOverride),
   )
@@ -75,31 +80,40 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false
+
+    if (hasLocalBase) {
+      setLoading(false)
+      setError(null)
+      return () => {
+        cancelled = true
+      }
+    }
+
     setLoading(true)
     setError(null)
 
-    fetch(`${import.meta.env.BASE_URL}products.json`)
+    const url = `${import.meta.env.BASE_URL}products.json?t=${Date.now()}`
+    fetch(url, { cache: 'no-store' })
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         return (await res.json()) as Product[]
       })
       .then((data) => {
-        if (!cancelled) {
-          setBaseProducts(data.map(repairProduct))
-          setLoading(false)
-        }
+        // A cancelled request must not clear loading for a newer reload still in flight.
+        if (cancelled || hasLocalBaseRef.current) return
+        setBaseProducts(data.map(repairProduct))
+        setLoading(false)
       })
       .catch(() => {
-        if (!cancelled) {
-          setError('load')
-          setLoading(false)
-        }
+        if (cancelled || hasLocalBaseRef.current) return
+        setError('load')
+        setLoading(false)
       })
 
     return () => {
       cancelled = true
     }
-  }, [reloadToken])
+  }, [reloadToken, hasLocalBase])
 
   useEffect(() => {
     writeJson(config.storageKeys.productsOverride, override)
@@ -136,13 +150,24 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
 
   const resetOverrides = useCallback(() => {
     removeKey(config.storageKeys.productsOverride)
+    // Drop any legacy full-catalog snapshot from earlier builds.
+    removeKey(config.storageKeys.catalogBase)
     setOverride(emptyOverride)
+    hasLocalBaseRef.current = false
+    setHasLocalBase(false)
+    setReloadToken((n) => n + 1)
   }, [])
 
   const replaceCatalog = useCallback((next: Product[]) => {
+    const repaired = next.map(repairProduct)
     removeKey(config.storageKeys.productsOverride)
     setOverride(emptyOverride)
-    setBaseProducts(next.map(repairProduct))
+    // Mark local replace immediately so in-flight fetches cannot clobber this session.
+    hasLocalBaseRef.current = true
+    setHasLocalBase(true)
+    setBaseProducts(repaired)
+    setLoading(false)
+    setError(null)
   }, [])
 
   const value = useMemo(
