@@ -43,8 +43,11 @@ WHERE NULLIF(LTRIM(RTRIM(u.barcode)), N'') IS NOT NULL
   AND u.id = (
         SELECT TOP (1) u2.id
         FROM dbo.item_unit AS u2
+        INNER JOIN dbo.item_add AS a2
+            ON a2.code = u2.code
         WHERE LTRIM(RTRIM(u2.barcode)) = LTRIM(RTRIM(u.barcode))
           AND u2.defult_sale = 1
+          AND ISNULL(a2.item_ar, N'') <> N''
         ORDER BY ISNULL(u2.price1, 0) DESC, u2.id DESC
       )
 ORDER BY a.code, u.id;
