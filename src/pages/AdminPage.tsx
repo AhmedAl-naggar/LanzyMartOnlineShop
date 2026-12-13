@@ -12,6 +12,7 @@ import {
 import { downloadTextFile, parseProductsCsvFile, productsToCsv } from '../utils/csvCatalog'
 import { publishCatalogToGitHub } from '../utils/githubPublish'
 import { formatPrice, productDisplayName } from '../utils/productName'
+import { readCashierLock, setCashierPassword, setCashierPasswordRequired } from '../utils/cashierAuth'
 
 const blankProduct = (): Product => ({
   id: `new-${crypto.randomUUID()}`,
@@ -46,6 +47,9 @@ export function AdminPage() {
     () => sessionStorage.getItem(TOKEN_SESSION_KEY) || '',
   )
   const [publishing, setPublishing] = useState(false)
+  const [cashierPasswordOn, setCashierPasswordOn] = useState(() => readCashierLock().enabled)
+  const [cashierPasswordDraft, setCashierPasswordDraft] = useState('')
+  const [cashierNotice, setCashierNotice] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -85,6 +89,24 @@ export function AdminPage() {
     setAuthed(true)
     setLoginError(false)
     setPassword('')
+  }
+
+  const onToggleCashierLock = (enabled: boolean) => {
+    setCashierPasswordRequired(enabled)
+    setCashierPasswordOn(enabled)
+    setCashierNotice(enabled ? t('cashierPasswordOn') : t('cashierPasswordOff'))
+  }
+
+  const onSaveCashierPassword = async (event: FormEvent) => {
+    event.preventDefault()
+    const next = cashierPasswordDraft.trim()
+    if (next.length < 4) {
+      setCashierNotice(t('cashierPasswordTooShort'))
+      return
+    }
+    await setCashierPassword(next)
+    setCashierPasswordDraft('')
+    setCashierNotice(t('cashierPasswordSaved'))
   }
 
   const logout = () => {
@@ -227,6 +249,35 @@ export function AdminPage() {
           {t('logout')}
         </button>
       </div>
+
+      <form className="surface store-info" style={{ marginBottom: '1rem' }} onSubmit={(event) => void onSaveCashierPassword(event)}>
+        <h2 className="store-info-title" style={{ fontSize: '1.1rem', textAlign: 'start' }}>
+          {t('cashierPasswordTitle')}
+        </h2>
+        <p className="muted">{t('cashierPasswordHelp')}</p>
+        <label className="checkbox-row">
+          <input
+            type="checkbox"
+            checked={cashierPasswordOn}
+            onChange={(e) => onToggleCashierLock(e.target.checked)}
+          />
+          {t('cashierPasswordRequired')}
+        </label>
+        <div className="field">
+          <label htmlFor="cashier-new-password">{t('cashierNewPassword')}</label>
+          <input
+            id="cashier-new-password"
+            type="password"
+            value={cashierPasswordDraft}
+            onChange={(e) => setCashierPasswordDraft(e.target.value)}
+            autoComplete="new-password"
+          />
+        </div>
+        <button type="submit" className="btn btn-secondary">
+          {t('cashierPasswordSave')}
+        </button>
+        {cashierNotice ? <p className="muted">{cashierNotice}</p> : null}
+      </form>
 
       <div className="surface store-info" style={{ marginBottom: '1rem' }}>
         <h2 className="store-info-title" style={{ fontSize: '1.1rem', textAlign: 'start' }}>

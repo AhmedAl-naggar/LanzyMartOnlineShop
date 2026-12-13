@@ -52,5 +52,7 @@ export const config = {
     theme: 'lanzymart.theme',
     language: 'lanzymart.lang',
     adminSession: 'lanzymart.admin.session.v2',
+    cashierSession: 'lanzymart.cashier.session.v1',
+    cashierLock: 'lanzymart.cashier.lock.v1',
   },
 } as const
