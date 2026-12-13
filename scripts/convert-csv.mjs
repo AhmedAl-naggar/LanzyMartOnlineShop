@@ -37,18 +37,23 @@ const raw = readFileSync(csvPath, 'utf8').replace(/^\uFEFF/, '')
 const lines = raw.split(/\r?\n/).filter((line) => line.trim().length > 0)
 const headers = parseCsvLine(lines[0])
 
-const products = []
+/** Last row wins so the built products.json matches a full CSV overwrite. */
+const byId = new Map()
+
 for (let i = 1; i < lines.length; i++) {
   const values = parseCsvLine(lines[i])
   const row = Object.fromEntries(headers.map((h, idx) => [h, values[idx] ?? '']))
 
+  const barcode = String(row.Barcode || '').trim()
+  const sku = String(row.Sku || '').trim()
+  const id = barcode || sku || String(i)
   const salePrice = Number.parseFloat(row.SalePrice || '0') || 0
   const isActive = String(row.IsActive).toLowerCase() !== 'false'
 
-  products.push({
-    id: String(row.Barcode || row.Sku || i),
-    barcode: String(row.Barcode || '').trim(),
-    sku: String(row.Sku || '').trim(),
+  byId.set(id, {
+    id,
+    barcode: barcode || sku,
+    sku: sku || barcode,
     nameAr: String(row.NameAr || '').trim(),
     nameEn: String(row.NameEn || '').trim(),
     category: String(row.CategoryName || '').trim(),
@@ -62,6 +67,8 @@ for (let i = 1; i < lines.length; i++) {
   })
 }
 
+const products = Array.from(byId.values())
+
 mkdirSync(dirname(outPath), { recursive: true })
-writeFileSync(outPath, JSON.stringify(products))
+writeFileSync(outPath, `${JSON.stringify(products)}\n`)
 console.log(`Wrote ${products.length} products to public/products.json`)

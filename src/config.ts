@@ -47,7 +47,13 @@ export const config = {
 
   /** localStorage keys */
   storageKeys: {
+    /** Incremental Admin edits (upsert/delete) layered on the base catalog */
     productsOverride: 'lanzymart.products.v1',
+    /**
+     * Full catalog snapshot after CSV import / publish.
+     * Kept so a reload cannot silently revert to a stale products.json.
+     */
+    catalogBase: 'lanzymart.catalog.base.v1',
     cart: 'lanzymart.cart.v1',
     theme: 'lanzymart.theme',
     language: 'lanzymart.lang',

@@ -33,8 +33,7 @@ const TOKEN_SESSION_KEY = 'lanzymart.github.token.session'
 
 export function AdminPage() {
   const { t, language } = useSettings()
-  const { products, upsertProduct, deleteProduct, resetOverrides, replaceCatalog, reload } =
-    useProducts()
+  const { products, upsertProduct, deleteProduct, resetOverrides, replaceCatalog } = useProducts()
   const [authChecking, setAuthChecking] = useState(true)
   const [authed, setAuthed] = useState(false)
   const [password, setPassword] = useState('')
@@ -130,6 +129,36 @@ export function AdminPage() {
     setMessage(t('csvExported'))
   }
 
+  const publishOverwrite = async (catalog: Product[]) => {
+    if (!githubToken.trim()) {
+      setMessage(t('githubTokenRequired'))
+      return false
+    }
+    if (!catalog.length) {
+      setMessage(t('csvImportEmpty'))
+      return false
+    }
+    const confirmText = t('confirmPublish').replace('{count}', String(catalog.length))
+    if (!window.confirm(confirmText)) return false
+
+    setPublishing(true)
+    setMessage(t('publishingCatalog'))
+    try {
+      sessionStorage.setItem(TOKEN_SESSION_KEY, githubToken.trim())
+      // Always publish the exact catalog passed in (uploaded CSV), never a stale React snapshot.
+      await publishCatalogToGitHub(catalog, githubToken)
+      replaceCatalog(catalog)
+      setMessage(t('catalogPublished').replace('{count}', String(catalog.length)))
+      return true
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : ''
+      setMessage(`${t('catalogPublishFailed')}${detail ? `: ${detail}` : ''}`)
+      return false
+    } finally {
+      setPublishing(false)
+    }
+  }
+
   const onImportCsv = async (file: File | null) => {
     if (!file) return
     try {
@@ -138,34 +167,24 @@ export function AdminPage() {
         setMessage(t('csvImportEmpty'))
         return
       }
+      // Full replace in this browser immediately (clears old local edits).
       replaceCatalog(parsed)
+
+      if (!githubToken.trim()) {
+        setMessage(t('csvImportedLocalOnly').replace('{count}', String(parsed.length)))
+        return
+      }
+
+      // With a token, overwrite shared CSV + products.json so every device matches the upload.
       setMessage(t('csvImported').replace('{count}', String(parsed.length)))
+      await publishOverwrite(parsed)
     } catch {
       setMessage(t('csvImportFailed'))
     }
   }
 
   const onPublish = async () => {
-    if (!githubToken.trim()) {
-      setMessage(t('githubTokenRequired'))
-      return
-    }
-    if (!window.confirm(t('confirmPublish'))) return
-
-    setPublishing(true)
-    setMessage(t('publishingCatalog'))
-    try {
-      sessionStorage.setItem(TOKEN_SESSION_KEY, githubToken.trim())
-      await publishCatalogToGitHub(products, githubToken)
-      replaceCatalog(products)
-      setMessage(t('catalogPublished'))
-      window.setTimeout(() => reload(), 2500)
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : ''
-      setMessage(`${t('catalogPublishFailed')}${detail ? `: ${detail}` : ''}`)
-    } finally {
-      setPublishing(false)
-    }
+    await publishOverwrite(products)
   }
 
   if (authChecking) {

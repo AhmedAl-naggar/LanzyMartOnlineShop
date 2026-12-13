@@ -28,6 +28,11 @@ type ProductsOverride = {
   deletes: string[]
 }
 
+type CatalogBaseSnapshot = {
+  updatedAt: string
+  products: Product[]
+}
+
 type ProductsContextValue = {
   products: Product[]
   productsById: Map<string, Product>
@@ -44,6 +49,28 @@ type ProductsContextValue = {
 const ProductsContext = createContext<ProductsContextValue | null>(null)
 
 const emptyOverride: ProductsOverride = { upserts: {}, deletes: [] }
+
+function readCatalogBase(): CatalogBaseSnapshot | null {
+  const snap = readJson<CatalogBaseSnapshot | null>(config.storageKeys.catalogBase, null)
+  if (!snap || !Array.isArray(snap.products) || snap.products.length === 0) return null
+  return {
+    updatedAt: snap.updatedAt || new Date().toISOString(),
+    products: snap.products.map(repairProduct),
+  }
+}
+
+function writeCatalogBase(products: Product[]): void {
+  const snapshot: CatalogBaseSnapshot = {
+    updatedAt: new Date().toISOString(),
+    products,
+  }
+  try {
+    writeJson(config.storageKeys.catalogBase, snapshot)
+  } catch {
+    // Quota or private mode — in-memory replace still works for this session.
+    removeKey(config.storageKeys.catalogBase)
+  }
+}
 
 function applyOverride(base: Product[], override: ProductsOverride): Product[] {
   const deleted = new Set(override.deletes)
@@ -65,29 +92,52 @@ function applyOverride(base: Product[], override: ProductsOverride): Product[] {
 }
 
 export function ProductsProvider({ children }: { children: ReactNode }) {
-  const [baseProducts, setBaseProducts] = useState<Product[]>([])
+  const [baseProducts, setBaseProducts] = useState<Product[]>(() => readCatalogBase()?.products ?? [])
+  const [hasLocalBase, setHasLocalBase] = useState(() => Boolean(readCatalogBase()))
   const [override, setOverride] = useState<ProductsOverride>(() =>
     readJson(config.storageKeys.productsOverride, emptyOverride),
   )
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(() => !readCatalogBase())
   const [error, setError] = useState<string | null>(null)
   const [reloadToken, setReloadToken] = useState(0)
 
   useEffect(() => {
     let cancelled = false
+    const local = readCatalogBase()
+
+    // Prefer a locally replaced catalog (CSV import / publish) over a possibly stale CDN file.
+    if (local && hasLocalBase) {
+      setBaseProducts(local.products)
+      setLoading(false)
+      setError(null)
+      return () => {
+        cancelled = true
+      }
+    }
+
     setLoading(true)
     setError(null)
 
-    fetch(`${import.meta.env.BASE_URL}products.json`)
+    const url = `${import.meta.env.BASE_URL}products.json?t=${Date.now()}`
+    fetch(url, { cache: 'no-store' })
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
         return (await res.json()) as Product[]
       })
       .then((data) => {
-        if (!cancelled) {
-          setBaseProducts(data.map(repairProduct))
-          setLoading(false)
+        if (cancelled) return
+        // Another import may have landed while we were fetching.
+        if (readCatalogBase()) {
+          const latest = readCatalogBase()
+          if (latest) {
+            setBaseProducts(latest.products)
+            setHasLocalBase(true)
+            setLoading(false)
+            return
+          }
         }
+        setBaseProducts(data.map(repairProduct))
+        setLoading(false)
       })
       .catch(() => {
         if (!cancelled) {
@@ -99,7 +149,7 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [reloadToken])
+  }, [reloadToken, hasLocalBase])
 
   useEffect(() => {
     writeJson(config.storageKeys.productsOverride, override)
@@ -136,13 +186,21 @@ export function ProductsProvider({ children }: { children: ReactNode }) {
 
   const resetOverrides = useCallback(() => {
     removeKey(config.storageKeys.productsOverride)
+    removeKey(config.storageKeys.catalogBase)
     setOverride(emptyOverride)
+    setHasLocalBase(false)
+    setReloadToken((n) => n + 1)
   }, [])
 
   const replaceCatalog = useCallback((next: Product[]) => {
+    const repaired = next.map(repairProduct)
     removeKey(config.storageKeys.productsOverride)
     setOverride(emptyOverride)
-    setBaseProducts(next.map(repairProduct))
+    writeCatalogBase(repaired)
+    setHasLocalBase(true)
+    setBaseProducts(repaired)
+    setLoading(false)
+    setError(null)
   }, [])
 
   const value = useMemo(

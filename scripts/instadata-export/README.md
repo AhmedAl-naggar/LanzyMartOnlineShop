@@ -28,3 +28,13 @@ Do **not** open a UTF-8 CSV in Excel and save it again as “CSV” — on Arabi
 2. Excel → **Data → From Text/CSV** → File Origin **65001: Unicode (UTF-8)** → then **Save As → CSV UTF-8**.
 
 The online shop Admin import also auto-repairs common Arabic encoding mistakes.
+
+### Overwrite the live catalog
+
+In Admin:
+
+1. Paste a GitHub token (Contents: Read and write).
+2. **Import CSV** — this **replaces** the whole catalog (it does not merge with old items).
+3. Confirm publish — that **overwrites** `lanzy-products-IMPORT-READY.csv` and `public/products.json` on GitHub.
+
+After Pages redeploys, every device matches the uploaded file. Items missing from the new CSV are removed.
