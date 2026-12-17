@@ -193,12 +193,17 @@ func TestSQLClientScriptUsesPropertySetters(t *testing.T) {
 	if strings.Contains(text, "$builder.DataSource") || strings.Contains(text, "$builder.ConnectionString") || strings.Contains(text, "Trust Server Certificate") {
 		t.Fatal("the .NET Framework SQL client rejects those connection keywords")
 	}
+	if strings.Contains(text, "New-Object System.Web.Script.Serialization.JavaScriptSerializer") || strings.Contains(text, "New-Object 'System.Collections.Generic.Dictionary[string,object]'") {
+		t.Fatal("PowerShell wraps those values and the serializer reports a circular reference")
+	}
 	for _, call := range []string{
 		"$builder.set_DataSource(",
 		"$builder.set_InitialCatalog(",
 		"$builder.set_IntegratedSecurity(",
 		"set_TrustServerCertificate",
 		"$builder.ToString()",
+		"class LanzyExport",
+		"[LanzyExport]::Run(",
 	} {
 		if !strings.Contains(text, call) {
 			t.Fatalf("missing %s", call)
