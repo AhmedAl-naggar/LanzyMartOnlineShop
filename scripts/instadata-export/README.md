@@ -12,7 +12,7 @@ The page can edit the SQL, the server name, and the GitHub token. `USE` and `GO`
 
 `LanzyMart-Export.exe --now` still exports immediately, without the page, and publishes when `githubToken` is set.
 
-The page signs in with Windows login and tries `(localdb)\MSSQLLocalDB` first (the instance in SSMS), then `.\SPAXET` and `.\SQLEXPRESS` if **Try other SQL Server names** is checked. Uncheck that box to use only the server you typed. Fill the SQL user and password only when the database does not accept Windows login.
+The page signs in with Windows login and tries `(localdb)\MSSQLLocalDB` first (the instance in SSMS), then `.\SPAXET` and `.\SQLEXPRESS` if **Try other SQL Server names** is checked. Uncheck that box to use only the server you typed. Write that name the way SSMS shows it, with one backslash: `.\SQLEXPRESS` or `(localdb)\MSSQLLocalDB`. Fill the SQL user and password only when the database does not accept Windows login.
 
 ## Update the online store without Admin
 

@@ -107,7 +107,7 @@ func saveSettings(path string, settings Settings) error {
 func candidateServers(settings Settings) []string {
 	var out []string
 	add := func(server string) {
-		server = strings.TrimSpace(server)
+		server = normalizeServer(server)
 		if server == "" {
 			return
 		}

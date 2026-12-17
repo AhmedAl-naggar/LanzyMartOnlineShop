@@ -350,7 +350,7 @@ func (a *uiApp) snapshot() map[string]any {
 
 func applySettingsForm(current Settings, form settingsForm) (Settings, error) {
 	next := current
-	next.Server = strings.TrimSpace(form.Server)
+	next.Server = normalizeServer(form.Server)
 	next.Database = strings.TrimSpace(form.Database)
 	next.OutputFile = strings.TrimSpace(form.OutputFile)
 	next.QueryFile = strings.TrimSpace(form.QueryFile)
