@@ -2,23 +2,25 @@
 
 ## Export without SSMS
 
-`LanzyMart-Export.exe` runs the query in `export-query.sql` and writes a CSV next to the program. The file name includes the export date and time, for example `lanzy-products-IMPORT-READY-2026-12-13_205312.csv`. SSMS is not required.
+`LanzyMart-Export.exe` opens a local page in the browser on the store PC. That page runs the query in `export-query.sql` and writes a CSV next to the program. The file name includes the export date and time, for example `lanzy-products-IMPORT-READY-2026-12-13_205312.csv`. SSMS is not required.
 
-Edit `export-query.sql` to change what is exported. Keep the same column names (`Barcode`, `Sku`, `NameAr`, and the rest of the shop import columns). `USE` and `GO` lines are ignored. Set `"queryFile"` in `export-settings.json` if the script has another name.
+The page can edit the SQL, the server name, and the GitHub token. `USE` and `GO` lines are ignored. The query must keep the shop column names (`Barcode`, `Sku`, `NameAr`, and the rest).
 
-1. Copy `LanzyMart-Export.exe` and `export-settings.json` onto the store PC (the same computer that has InstaData).
-2. Double-click `LanzyMart-Export.exe`.
-3. When the window says how many products were exported, import that CSV in the shop: **Admin → Import CSV → Publish**.
+1. Copy `LanzyMart-Export.exe`, `export-settings.json`, and `export-query.sql` onto the store PC (the same computer that has InstaData).
+2. Double-click `LanzyMart-Export.exe`. The export page opens at `http://127.0.0.1:48721/` on that computer only.
+3. Check the SQL Server name, then choose **Export now**. Leave **Update the online shop** off to save the CSV on this PC only.
 
-The program signs in with Windows login and tries `(localdb)\MSSQLLocalDB` first (the instance in SSMS), then `.\SPAXET` and `.\SQLEXPRESS` if that one cannot be opened. To force one server, edit `export-settings.json` and set `"searchOtherServers"` to `false`. Fill `"user"` and `"password"` only when the database does not accept Windows login.
+`LanzyMart-Export.exe --now` still exports immediately, without the page, and publishes when `githubToken` is set.
+
+The page signs in with Windows login and tries `(localdb)\MSSQLLocalDB` first (the instance in SSMS), then `.\SPAXET` and `.\SQLEXPRESS` if **Try other SQL Server names** is checked. Uncheck that box to use only the server you typed. Fill the SQL user and password only when the database does not accept Windows login.
 
 ## Update the online store without Admin
 
 The phones load the catalog from GitHub Pages. A push of `lanzy-products-IMPORT-READY.csv` to `main` starts that rebuild. `prebuild` turns the CSV into `products.json`.
 
 1. Create a fine-grained GitHub token with **Contents: Read and write** on this repository. This is the same token the Admin screen uses.
-2. On the store PC only, paste it into `export-settings.json` as `"githubToken"`. Leave that copy on the store PC. Do not commit the token.
-3. Double-click `LanzyMart-Export.exe`.
+2. On the store PC only, paste it into the **GitHub token** box on the export page. The page saves it in `export-settings.json` next to the program. Do not commit the token.
+3. Double-click `LanzyMart-Export.exe`, leave **Update the online shop** checked, and choose **Export now**.
 
 The dated CSV stays next to the program. The repository files `lanzy-products-IMPORT-READY.csv` and `public/products.json` are updated on `main`. When the Pages deploy finishes, the shop shows the new products. Admin → Import CSV is not required.
 
@@ -27,14 +29,14 @@ If Windows SmartScreen appears, choose **More info → Run anyway**. The program
 Rebuild from `tools/instadata-export` with:
 
 ```
-GOOS=windows GOARCH=amd64 go build -ldflags "-s -w" -o ../../scripts/instadata-export/LanzyMart-Export.exe .
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags "-s -w -H windowsgui" -o ../../scripts/instadata-export/LanzyMart-Export.exe .
 ```
 
 ## Files
 
 | File | When to use |
 | --- | --- |
-| `LanzyMart-Export.exe` | Double-click export to the shop CSV |
+| `LanzyMart-Export.exe` | Double-click to open the local export page |
 | `export-query.sql` | The SQL statement the program runs. Edit this to change the export |
 | `export-settings.json` | SQL Server instance, database, query file, and output file name |
 | `Export-LanzyMartOnlineShop-From-InstaData.sql` | Same export in SSMS when `inv.Item` exists (weighted items) |

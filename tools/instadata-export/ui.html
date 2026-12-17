@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Lanzy Mart — Export</title>
+  <style>
+    :root {
+      --bg: #f1f2f2;
+      --surface: #ffffff;
+      --text: #0f2438;
+      --muted: #5a6f82;
+      --line: rgba(27, 117, 188, 0.16);
+      --brand: #1b75bc;
+      --brand-strong: #145a94;
+      --soft: #e3f3fb;
+      --accent: #00aeef;
+      --danger: #b42318;
+      --danger-soft: #fde8e6;
+      --success: #157a45;
+      --success-soft: #e7f6ee;
+      --shadow: 0 16px 40px rgba(27, 117, 188, 0.12);
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", sans-serif;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(0, 174, 239, 0.18), transparent 36%),
+        radial-gradient(circle at 92% 8%, rgba(27, 117, 188, 0.2), transparent 42%),
+        linear-gradient(165deg, #eef6fc 0%, #f7fafb 48%, #edf4fa 100%);
+    }
+    .wrap { width: min(920px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 48px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .mark {
+      width: 46px; height: 46px; border-radius: 14px;
+      display: grid; place-items: center;
+      background: linear-gradient(160deg, var(--accent), var(--brand));
+      color: white; font-weight: 800; letter-spacing: -0.04em;
+      box-shadow: 0 8px 18px rgba(27, 117, 188, 0.28);
+    }
+    h1 { margin: 0; font-size: 1.35rem; line-height: 1.2; }
+    .tag { margin: 2px 0 0; color: var(--muted); font-size: 0.92rem; }
+    .lang {
+      border: 1px solid var(--line); background: white; color: var(--brand-strong);
+      border-radius: 999px; padding: 8px 14px; font: inherit; font-weight: 700; cursor: pointer;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .status { display: flex; gap: 12px; align-items: flex-start; }
+    .dot { width: 12px; height: 12px; border-radius: 99px; margin-top: 6px; background: var(--brand); flex: none; }
+    .status.working .dot { background: var(--accent); box-shadow: 0 0 0 6px rgba(0, 174, 239, 0.18); }
+    .status.success .dot { background: var(--success); }
+    .status.failed .dot { background: var(--danger); }
+    .status h2 { margin: 0 0 4px; font-size: 1rem; }
+    .status p { margin: 0; white-space: pre-wrap; color: var(--muted); unicode-bidi: plaintext; }
+    .status.success p, .status.failed p { color: var(--text); }
+    .bar { height: 4px; border-radius: 99px; margin-top: 12px; background: var(--soft); overflow: hidden; display: none; }
+    .status.working .bar { display: block; }
+    .bar span { display: block; height: 100%; width: 40%; background: linear-gradient(90deg, var(--brand), var(--accent)); animation: slide 1.1s ease-in-out infinite; }
+    @keyframes slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(320%); } }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+    label { display: block; font-size: 0.86rem; font-weight: 700; margin-bottom: 6px; }
+    .hint { display: block; margin-top: 4px; color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+    input[type="text"], input[type="password"], textarea {
+      width: 100%; border: 1px solid var(--line); background: white; color: var(--text);
+      border-radius: 12px; padding: 10px 12px; font: inherit; direction: ltr; text-align: left;
+    }
+    textarea { min-height: 220px; resize: vertical; font-family: Consolas, "Cascadia Mono", "Courier New", monospace; font-size: 0.86rem; line-height: 1.45; }
+    input:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(27, 117, 188, 0.18); }
+    .checks { display: flex; flex-wrap: wrap; gap: 10px 16px; margin-top: 12px; }
+    .check { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+    .check input { width: 18px; height: 18px; accent-color: var(--brand); }
+    .span-2 { grid-column: 1 / -1; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; direction: ltr; justify-content: flex-start; }
+    .chips span { background: var(--soft); color: var(--brand-strong); border-radius: 999px; padding: 3px 8px; font-size: 0.75rem; font-weight: 700; direction: ltr; }
+    details summary { cursor: pointer; font-weight: 750; color: var(--brand-strong); }
+    details .grid { margin-top: 12px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    button.primary, button.secondary, button.quiet {
+      border-radius: 12px; padding: 12px 16px; font: inherit; font-weight: 750; cursor: pointer;
+    }
+    button.primary { border: 0; background: var(--brand); color: white; min-width: 180px; }
+    button.primary:hover { background: var(--brand-strong); }
+    button.secondary { border: 1px solid var(--line); background: white; color: var(--brand-strong); }
+    button.quiet { border: 0; background: transparent; color: var(--muted); }
+    button:disabled { opacity: 0.55; cursor: wait; }
+    pre {
+      margin: 0; min-height: 88px; max-height: 240px; overflow: auto; white-space: pre-wrap;
+      font-family: Consolas, "Cascadia Mono", "Courier New", monospace; font-size: 0.82rem;
+      direction: ltr; text-align: left; color: var(--text);
+    }
+    .log-title { margin: 0 0 8px; font-size: 0.86rem; color: var(--muted); }
+    @media (max-width: 720px) {
+      .grid { grid-template-columns: 1fr; }
+      .span-2 { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="mark" aria-hidden="true">L</div>
+        <div>
+          <h1 id="title">Export products</h1>
+          <p class="tag" id="tagline">From InstaData on this computer</p>
+        </div>
+      </div>
+      <button type="button" class="lang" id="lang">ع</button>
+    </header>
+
+    <section class="card status" id="status" aria-live="polite">
+      <div class="dot" aria-hidden="true"></div>
+      <div style="flex:1">
+        <h2 id="statusTitle">Ready</h2>
+        <p id="statusBody">This page runs only on this computer. It reads InstaData here, then can update the online shop.</p>
+        <div class="bar" aria-hidden="true"><span></span></div>
+      </div>
+    </section>
+
+    <form class="card" id="form">
+      <div class="grid">
+        <div>
+          <label for="server" id="serverLabel">SQL Server</label>
+          <input id="server" type="text" autocomplete="off" spellcheck="false" />
+        </div>
+        <div>
+          <label for="database" id="databaseLabel">Database</label>
+          <input id="database" type="text" autocomplete="off" spellcheck="false" />
+        </div>
+        <div class="span-2 checks">
+          <label class="check"><input id="windowsLogin" type="checkbox" /> <span id="windowsLabel">Windows login</span></label>
+          <label class="check"><input id="searchOther" type="checkbox" /> <span id="searchLabel">Try other SQL Server names</span></label>
+        </div>
+        <div id="userField">
+          <label for="user" id="userLabel">SQL user</label>
+          <input id="user" type="text" autocomplete="off" spellcheck="false" />
+        </div>
+        <div id="passwordField">
+          <label for="password" id="passwordLabel">SQL password</label>
+          <input id="password" type="password" autocomplete="new-password" />
+          <span class="hint" id="passwordHint" hidden></span>
+          <label class="check" id="clearPasswordWrap" hidden><input id="clearPassword" type="checkbox" /> <span id="clearPasswordLabel">Remove saved password</span></label>
+        </div>
+        <div class="span-2">
+          <label for="outputFile" id="outputLabel">CSV file name</label>
+          <input id="outputFile" type="text" autocomplete="off" spellcheck="false" />
+          <span class="hint" id="outputHint">The date and time are added to the file name, so older exports stay on this PC.</span>
+        </div>
+        <div class="span-2">
+          <label for="query" id="queryLabel">SQL query</label>
+          <textarea id="query" spellcheck="false"></textarea>
+          <div class="chips" id="columns"></div>
+          <span class="hint" id="queryHint">USE and GO lines are ignored. Keep the column names above.</span>
+        </div>
+      </div>
+    </form>
+
+    <section class="card">
+      <div class="grid">
+        <div class="span-2">
+          <label for="token" id="tokenLabel">GitHub token</label>
+          <input id="token" type="password" autocomplete="new-password" />
+          <span class="hint" id="tokenHint"></span>
+          <label class="check" id="clearTokenWrap" hidden style="margin-top:8px"><input id="clearToken" type="checkbox" /> <span id="clearTokenLabel">Remove saved token</span></label>
+        </div>
+        <div class="span-2 checks">
+          <label class="check"><input id="publish" type="checkbox" /> <span id="publishLabel">Update the online shop after export</span></label>
+        </div>
+      </div>
+      <details>
+        <summary id="advanced">Repository</summary>
+        <div class="grid">
+          <div>
+            <label for="owner">Owner</label>
+            <input id="owner" type="text" autocomplete="off" spellcheck="false" />
+          </div>
+          <div>
+            <label for="repo">Repo</label>
+            <input id="repo" type="text" autocomplete="off" spellcheck="false" />
+          </div>
+          <div>
+            <label for="branch">Branch</label>
+            <input id="branch" type="text" autocomplete="off" spellcheck="false" />
+          </div>
+          <div>
+            <label for="csvPath">CSV path</label>
+            <input id="csvPath" type="text" autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="span-2">
+            <label for="productsPath">products.json path</label>
+            <input id="productsPath" type="text" autocomplete="off" spellcheck="false" />
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <div class="actions">
+      <button type="button" class="primary" id="export">Export now</button>
+      <button type="button" class="secondary" id="save">Save</button>
+      <button type="button" class="quiet" id="quit">Close</button>
+    </div>
+
+    <section class="card" style="margin-top:14px">
+      <h2 class="log-title" id="logTitle">Activity</h2>
+      <pre id="log"></pre>
+    </section>
+  </div>
+  <script>
+    const copy = {
+      en: {
+        title: "Export products",
+        tagline: "From InstaData on this computer",
+        readyTitle: "Ready",
+        readyBody: "This page runs only on this computer. It reads InstaData here, then can update the online shop.",
+        workingTitle: "Exporting…",
+        workingBody: "Reading products from InstaData. Keep this page open.",
+        successTitle: "Export finished",
+        failedTitle: "Export failed",
+        savedTitle: "Settings saved",
+        savedBody: "The next export on this computer uses these settings.",
+        server: "SQL Server",
+        database: "Database",
+        windows: "Windows login",
+        search: "Try other SQL Server names",
+        user: "SQL user",
+        password: "SQL password",
+        passwordHint: "A password is saved. Leave this blank to keep it.",
+        clearPassword: "Remove saved password",
+        output: "CSV file name",
+        outputHint: "The date and time are added to the file name, so older exports stay on this PC.",
+        query: "SQL query",
+        queryHint: "USE and GO lines are ignored. Keep the column names above.",
+        token: "GitHub token",
+        tokenSaved: "A token is saved on this PC. Leave the box blank to keep it. It needs Contents: Read and write.",
+        tokenMissing: "No token yet. The CSV stays on this PC until you add one, then the shop can update without Admin.",
+        clearToken: "Remove saved token",
+        publish: "Update the online shop after export",
+        advanced: "Repository",
+        export: "Export now",
+        save: "Save",
+        quit: "Close",
+        log: "Activity",
+        confirmQuit: "Close the export window?",
+        closed: "The program has closed. Run LanzyMart-Export.exe again to open it.",
+        lang: "ع"
+      },
+      ar: {
+        title: "تصدير المنتجات",
+        tagline: "من إنستا داتا على هذا الجهاز",
+        readyTitle: "جاهز",
+        readyBody: "هذه الصفحة تعمل على هذا الجهاز فقط. تقرأ إنستا داتا من هنا، ويمكنها تحديث المتجر.",
+        workingTitle: "جارٍ التصدير…",
+        workingBody: "يتم قراءة المنتجات من إنستا داتا. اترك هذه الصفحة مفتوحة.",
+        successTitle: "اكتمل التصدير",
+        failedTitle: "تعذر التصدير",
+        savedTitle: "تم حفظ الإعدادات",
+        savedBody: "التصدير التالي على هذا الجهاز يستخدم هذه الإعدادات.",
+        server: "خادم SQL",
+        database: "قاعدة البيانات",
+        windows: "دخول ويندوز",
+        search: "جرّب أسماء خوادم أخرى",
+        user: "مستخدم SQL",
+        password: "كلمة مرور SQL",
+        passwordHint: "كلمة المرور محفوظة. اترك الحقل فارغًا للإبقاء عليها.",
+        clearPassword: "حذف كلمة المرور المحفوظة",
+        output: "اسم ملف CSV",
+        outputHint: "يُضاف التاريخ والوقت إلى اسم الملف، فتبقى عمليات التصدير الأقدم على هذا الجهاز.",
+        query: "استعلام SQL",
+        queryHint: "يتم تجاهل أسطر USE و GO. أبقِ أسماء الأعمدة كما هي أعلاه.",
+        token: "رمز GitHub",
+        tokenSaved: "الرمز محفوظ على هذا الجهاز. اترك الحقل فارغًا للإبقاء عليه. يحتاج صلاحية Contents: Read and write.",
+        tokenMissing: "لا يوجد رمز بعد. يبقى ملف CSV على هذا الجهاز حتى تضيف الرمز، ثم يتحدث المتجر بدون شاشة الأدمن.",
+        clearToken: "حذف الرمز المحفوظ",
+        publish: "تحديث المتجر بعد التصدير",
+        advanced: "المستودع",
+        export: "تصدير الآن",
+        save: "حفظ",
+        quit: "إغلاق",
+        log: "النشاط",
+        confirmQuit: "إغلاق نافذة التصدير؟",
+        closed: "أُغلق البرنامج. شغّل LanzyMart-Export.exe مرة أخرى لفتحه.",
+        lang: "EN"
+      }
+    }
+
+    const els = {
+      title: document.getElementById("title"),
+      tagline: document.getElementById("tagline"),
+      lang: document.getElementById("lang"),
+      status: document.getElementById("status"),
+      statusTitle: document.getElementById("statusTitle"),
+      statusBody: document.getElementById("statusBody"),
+      server: document.getElementById("server"),
+      database: document.getElementById("database"),
+      windowsLogin: document.getElementById("windowsLogin"),
+      searchOther: document.getElementById("searchOther"),
+      user: document.getElementById("user"),
+      password: document.getElementById("password"),
+      passwordHint: document.getElementById("passwordHint"),
+      clearPasswordWrap: document.getElementById("clearPasswordWrap"),
+      clearPassword: document.getElementById("clearPassword"),
+      outputFile: document.getElementById("outputFile"),
+      query: document.getElementById("query"),
+      columns: document.getElementById("columns"),
+      token: document.getElementById("token"),
+      tokenHint: document.getElementById("tokenHint"),
+      clearTokenWrap: document.getElementById("clearTokenWrap"),
+      clearToken: document.getElementById("clearToken"),
+      publish: document.getElementById("publish"),
+      owner: document.getElementById("owner"),
+      repo: document.getElementById("repo"),
+      branch: document.getElementById("branch"),
+      csvPath: document.getElementById("csvPath"),
+      productsPath: document.getElementById("productsPath"),
+      export: document.getElementById("export"),
+      save: document.getElementById("save"),
+      quit: document.getElementById("quit"),
+      log: document.getElementById("log"),
+      userField: document.getElementById("userField"),
+      passwordField: document.getElementById("passwordField")
+    }
+
+    let lang = "en"
+    let tokenSet = false
+    let queryFile = "export-query.sql"
+    let pollTimer = 0
+
+    function t(key) { return copy[lang][key] }
+    function applyLang() {
+      document.documentElement.lang = lang
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"
+      document.title = "Lanzy Mart — " + t("title")
+      els.title.textContent = t("title")
+      els.tagline.textContent = t("tagline")
+      els.lang.textContent = t("lang")
+      document.getElementById("serverLabel").textContent = t("server")
+      document.getElementById("databaseLabel").textContent = t("database")
+      document.getElementById("windowsLabel").textContent = t("windows")
+      document.getElementById("searchLabel").textContent = t("search")
+      document.getElementById("userLabel").textContent = t("user")
+      document.getElementById("passwordLabel").textContent = t("password")
+      document.getElementById("clearPasswordLabel").textContent = t("clearPassword")
+      document.getElementById("outputLabel").textContent = t("output")
+      document.getElementById("outputHint").textContent = t("outputHint")
+      document.getElementById("queryLabel").textContent = t("query")
+      document.getElementById("queryHint").textContent = t("queryHint")
+      document.getElementById("tokenLabel").textContent = t("token")
+      document.getElementById("clearTokenLabel").textContent = t("clearToken")
+      document.getElementById("publishLabel").textContent = t("publish")
+      document.getElementById("advanced").textContent = t("advanced")
+      els.export.textContent = t("export")
+      els.save.textContent = t("save")
+      els.quit.textContent = t("quit")
+      document.getElementById("logTitle").textContent = t("log")
+      els.passwordHint.textContent = t("passwordHint")
+      els.tokenHint.textContent = tokenSet ? t("tokenSaved") : t("tokenMissing")
+      refreshStatusLanguage()
+      localStorage.setItem("lanzy-export-lang", lang)
+    }
+
+    function setMode(mode, title, body, key) {
+      els.status.dataset.mode = mode
+      els.status.dataset.key = key || ""
+      els.status.className = "card status" + (mode === "ready" ? "" : " " + mode)
+      els.statusTitle.textContent = title
+      els.statusBody.textContent = body
+    }
+
+    function refreshStatusLanguage() {
+      const key = els.status.dataset.key
+      if (key === "ready" || key === "working" || key === "saved") {
+        els.statusTitle.textContent = t(key + "Title")
+        els.statusBody.textContent = t(key + "Body")
+        return
+      }
+      if (key === "success" || key === "failed") {
+        els.statusTitle.textContent = t(key + "Title")
+      }
+    }
+
+    function setBusy(busy) {
+      els.export.disabled = busy
+      els.save.disabled = busy
+      for (const input of document.querySelectorAll("#form input, #form textarea, #token, #clearToken, #publish, #owner, #repo, #branch, #csvPath, #productsPath")) {
+        input.disabled = busy
+      }
+    }
+
+    function toggleLogin() {
+      const windows = els.windowsLogin.checked
+      els.userField.hidden = windows
+      els.passwordField.hidden = windows
+    }
+
+    async function api(path, options) {
+      const headers = { "X-Lanzy-Export": "1" }
+      const init = options || {}
+      if (init.body) headers["Content-Type"] = "application/json"
+      const response = await fetch(path, { method: init.method || "GET", headers, body: init.body })
+      const raw = await response.text()
+      let data = {}
+      if (raw) {
+        try { data = JSON.parse(raw) } catch (err) { data = { error: raw } }
+      }
+      if (!response.ok) throw new Error(data.error || raw || response.statusText)
+      return data
+    }
+
+    function fillSettings(settings) {
+      queryFile = settings.queryFile || "export-query.sql"
+      els.server.value = settings.server || ""
+      els.database.value = settings.database || ""
+      els.outputFile.value = settings.outputFile || ""
+      els.windowsLogin.checked = !!settings.windowsLogin
+      els.searchOther.checked = !!settings.searchOtherServers
+      els.user.value = settings.user || ""
+      els.password.value = ""
+      els.clearPassword.checked = false
+      els.passwordHint.hidden = !settings.passwordSet
+      els.clearPasswordWrap.hidden = !settings.passwordSet
+      els.owner.value = settings.githubOwner || ""
+      els.repo.value = settings.githubRepo || ""
+      els.branch.value = settings.githubBranch || ""
+      els.csvPath.value = settings.githubCsvPath || ""
+      els.productsPath.value = settings.githubProductsPath || ""
+      els.token.value = ""
+      els.clearToken.checked = false
+      tokenSet = !!settings.githubTokenSet
+      els.clearTokenWrap.hidden = !tokenSet
+      els.tokenHint.textContent = tokenSet ? t("tokenSaved") : t("tokenMissing")
+      toggleLogin()
+    }
+
+    function formBody() {
+      return {
+        server: els.server.value,
+        database: els.database.value,
+        outputFile: els.outputFile.value,
+        queryFile: queryFile,
+        user: els.user.value,
+        password: els.password.value,
+        windowsLogin: els.windowsLogin.checked,
+        clearPassword: els.clearPassword.checked,
+        searchOtherServers: els.searchOther.checked,
+        githubToken: els.token.value,
+        clearToken: els.clearToken.checked,
+        githubOwner: els.owner.value,
+        githubRepo: els.repo.value,
+        githubBranch: els.branch.value,
+        githubCsvPath: els.csvPath.value,
+        githubProductsPath: els.productsPath.value
+      }
+    }
+
+    async function saveForm() {
+      const settings = await api("/api/settings", { method: "PUT", body: JSON.stringify(formBody()) })
+      await api("/api/query", { method: "PUT", body: JSON.stringify({ text: els.query.value }) })
+      fillSettings(settings)
+      return settings
+    }
+
+    function renderLog(lines) {
+      els.log.textContent = (lines || []).join("\n")
+      els.log.scrollTop = els.log.scrollHeight
+    }
+
+    async function poll() {
+      try {
+        const status = await api("/api/export")
+        renderLog(status.lines)
+        if (status.running) {
+          setMode("working", t("workingTitle"), t("workingBody"), "working")
+          pollTimer = setTimeout(poll, 700)
+          return
+        }
+        setBusy(false)
+        if (status.done) {
+          setMode(status.failed ? "failed" : "success", status.failed ? t("failedTitle") : t("successTitle"), status.message || "", status.failed ? "failed" : "success")
+        }
+      } catch (err) {
+        setBusy(false)
+        setMode("failed", t("failedTitle"), err.message, "failed")
+      }
+    }
+
+    async function load() {
+      const saved = localStorage.getItem("lanzy-export-lang")
+      if (saved === "ar" || saved === "en") lang = saved
+      else lang = (navigator.language || "").toLowerCase().startsWith("ar") ? "ar" : "en"
+      applyLang()
+      const [settings, query, status] = await Promise.all([
+        api("/api/settings"),
+        api("/api/query"),
+        api("/api/export")
+      ])
+      fillSettings(settings)
+      els.publish.checked = !!settings.githubTokenSet
+      els.query.value = query.text || ""
+      els.columns.replaceChildren()
+      for (const name of query.columns || []) {
+        const chip = document.createElement("span")
+        chip.textContent = name
+        els.columns.appendChild(chip)
+      }
+      renderLog(status.lines)
+      if (status.running) {
+        setBusy(true)
+        setMode("working", t("workingTitle"), t("workingBody"), "working")
+        pollTimer = setTimeout(poll, 700)
+      } else if (status.done) {
+        setMode(status.failed ? "failed" : "success", status.failed ? t("failedTitle") : t("successTitle"), status.message || "", status.failed ? "failed" : "success")
+      } else {
+        setMode("ready", t("readyTitle"), t("readyBody"), "ready")
+      }
+    }
+
+    els.lang.addEventListener("click", () => {
+      lang = lang === "ar" ? "en" : "ar"
+      applyLang()
+    })
+    els.windowsLogin.addEventListener("change", toggleLogin)
+    els.save.addEventListener("click", async () => {
+      try {
+        await saveForm()
+        setMode("success", t("savedTitle"), t("savedBody"), "saved")
+      } catch (err) {
+        setMode("failed", t("failedTitle"), err.message, "failed")
+      }
+    })
+    els.export.addEventListener("click", async () => {
+      setBusy(true)
+      setMode("working", t("workingTitle"), t("workingBody"), "working")
+      try {
+        await saveForm()
+        await api("/api/export", { method: "POST", body: JSON.stringify({ publish: els.publish.checked }) })
+        if (pollTimer) clearTimeout(pollTimer)
+        pollTimer = setTimeout(poll, 200)
+      } catch (err) {
+        setBusy(false)
+        setMode("failed", t("failedTitle"), err.message, "failed")
+      }
+    })
+    els.quit.addEventListener("click", async () => {
+      if (!confirm(t("confirmQuit"))) return
+      try { await api("/api/quit", { method: "POST", body: "{}" }) } catch (err) { /* closing */ }
+      setMode("ready", t("quit"), t("closed"), "closed")
+      setBusy(true)
+    })
+
+    load().catch((err) => setMode("failed", t("failedTitle"), err.message, "failed"))
+  </script>
+</body>
+</html>

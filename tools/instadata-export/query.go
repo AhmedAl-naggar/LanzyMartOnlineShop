@@ -26,13 +26,31 @@ func productQuery() string {
 	return query
 }
 
-// loadQuery reads the SQL file named in settings. A missing file is created
-// from the built-in query so it can be edited beside the program.
-func loadQuery(dir string, settings Settings) (string, string, error) {
+func queryPath(dir string, settings Settings) string {
 	path := settings.QueryFile
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(dir, path)
 	}
+	return path
+}
+
+// loadQuery reads the SQL file named in settings. A missing file is created
+// from the built-in query so it can be edited beside the program.
+func loadQuery(dir string, settings Settings) (string, string, error) {
+	text, path, err := readQuerySource(dir, settings)
+	if err != nil {
+		return "", path, err
+	}
+	query, err := prepareQuery(text)
+	if err != nil {
+		return "", path, fmt.Errorf("%s: %w", path, err)
+	}
+	return query, path, nil
+}
+
+// readQuerySource returns the query file as the person edited it.
+func readQuerySource(dir string, settings Settings) (string, string, error) {
+	path := queryPath(dir, settings)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if !os.IsNotExist(err) {
@@ -41,13 +59,44 @@ func loadQuery(dir string, settings Settings) (string, string, error) {
 		if writeErr := os.WriteFile(path, []byte(productSelect), 0o644); writeErr != nil {
 			return "", path, writeErr
 		}
-		data = []byte(productSelect)
+		return productSelect, path, nil
 	}
-	query, err := prepareQuery(decodeQueryText(data))
+	return decodeQueryText(data), path, nil
+}
+
+func writeQuerySource(dir string, settings Settings, text string) (string, error) {
+	if strings.TrimSpace(text) == "" {
+		return "", errors.New("the query file is empty")
+	}
+	if len(text) > 512*1024 {
+		return "", errors.New("the query file is too large")
+	}
+	path := queryPath(dir, settings)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", err
+	}
+	if !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".lanzy-query-*.sql")
 	if err != nil {
-		return "", path, fmt.Errorf("%s: %w", path, err)
+		return "", err
 	}
-	return query, path, nil
+	tmpName := tmp.Name()
+	if _, err := tmp.WriteString(text); err != nil {
+		_ = tmp.Close()
+		_ = os.Remove(tmpName)
+		return "", err
+	}
+	if err := tmp.Close(); err != nil {
+		_ = os.Remove(tmpName)
+		return "", err
+	}
+	if err := replaceFile(tmpName, path); err != nil {
+		_ = os.Remove(tmpName)
+		return "", err
+	}
+	return path, nil
 }
 
 func decodeQueryText(data []byte) string {
