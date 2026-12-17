@@ -1,5 +1,5 @@
 {
-  "enabled": true,
+  "enabled": false,
   "passwordHash": null,
-  "revision": 0
+  "revision": 1
 }
