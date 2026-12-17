@@ -101,12 +101,6 @@ function Write-Err($record) {
   if ($parts.Count -eq 0) { $parts.Add([string]$record) }
   [IO.File]::WriteAllText($env:LANZY_SQL_ERR, ($parts -join ' '), [Text.UTF8Encoding]::new($false))
 }
-function Cell($value) {
-  if ($null -eq $value -or $value -is [DBNull]) { return '' }
-  if ($value -is [datetime]) { return $value.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) }
-  if ($value -is [bool]) { if ($value) { return 'true' }; return 'false' }
-  return $value.ToString([Globalization.CultureInfo]::InvariantCulture)
-}
 try {
   Add-Type -AssemblyName System.Data
   Add-Type -AssemblyName System.Web.Extensions
@@ -129,37 +123,88 @@ try {
     $builder.set_UserID([string]$env:LANZY_SQL_USER)
     $builder.set_Password([string]$env:LANZY_SQL_PASSWORD)
   }
-  $conn = New-Object System.Data.SqlClient.SqlConnection ($builder.ToString())
-  try { $conn.Open() } catch { Write-Err $_; exit 1 }
-  try {
-    $cmd = $conn.CreateCommand()
-    $cmd.CommandTimeout = 180
-    $cmd.CommandText = [IO.File]::ReadAllText($env:LANZY_SQL_FILE, [Text.UTF8Encoding]::new($false))
-    $reader = $cmd.ExecuteReader()
-    $columns = New-Object System.Collections.Generic.List[string]
-    for ($i = 0; $i -lt $reader.FieldCount; $i++) { $columns.Add($reader.GetName($i)) }
-    $rows = New-Object System.Collections.Generic.List[object]
-    while ($reader.Read()) {
-      $vals = New-Object object[] $reader.FieldCount
-      for ($i = 0; $i -lt $reader.FieldCount; $i++) {
-        if ($reader.IsDBNull($i)) { $vals[$i] = '' } else { $vals[$i] = Cell $reader.GetValue($i) }
+  # PowerShell wraps row values in PSObject, and JavaScriptSerializer then
+  # reports a circular reference. Read and serialize the rows in C# instead.
+  $source = @'
+using System;
+using System.Collections.Generic;
+using System.Data.SqlClient;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Web.Script.Serialization;
+
+public static class LanzyExport {
+  public static int Run(string connectionString, string queryPath, string outPath, string errPath) {
+    try {
+      using (var conn = new SqlConnection(connectionString)) {
+        try {
+          conn.Open();
+        } catch (Exception ex) {
+          WriteErr(errPath, ex);
+          return 1;
+        }
+        try {
+          using (var cmd = conn.CreateCommand()) {
+            cmd.CommandTimeout = 180;
+            cmd.CommandText = File.ReadAllText(queryPath, new UTF8Encoding(false));
+            using (var reader = cmd.ExecuteReader()) {
+              var columns = new List<string>();
+              for (int i = 0; i < reader.FieldCount; i++) columns.Add(reader.GetName(i));
+              var rows = new List<string[]>();
+              while (reader.Read()) {
+                var vals = new string[reader.FieldCount];
+                for (int i = 0; i < reader.FieldCount; i++) {
+                  vals[i] = reader.IsDBNull(i) ? "" : Cell(reader.GetValue(i));
+                }
+                rows.Add(vals);
+              }
+              var payload = new Dictionary<string, object>();
+              payload["columns"] = columns;
+              payload["rows"] = rows;
+              var serializer = new JavaScriptSerializer();
+              serializer.MaxJsonLength = int.MaxValue;
+              File.WriteAllText(outPath, serializer.Serialize(payload), new UTF8Encoding(false));
+            }
+          }
+          return 0;
+        } catch (Exception ex) {
+          WriteErr(errPath, ex);
+          return 2;
+        }
       }
-      $rows.Add($vals)
+    } catch (Exception ex) {
+      WriteErr(errPath, ex);
+      return 1;
     }
-    $reader.Close()
-    $serializer = New-Object System.Web.Script.Serialization.JavaScriptSerializer
-    $serializer.MaxJsonLength = 67108864
-    $payload = New-Object 'System.Collections.Generic.Dictionary[string,object]'
-    $payload['columns'] = $columns
-    $payload['rows'] = $rows
-    $json = $serializer.Serialize($payload)
-    [IO.File]::WriteAllText($env:LANZY_SQL_OUT, $json, [Text.UTF8Encoding]::new($false))
-  } catch {
-    Write-Err $_
-    exit 2
-  } finally {
-    $conn.Close()
   }
+
+  static string Cell(object value) {
+    if (value == null || value is DBNull) return "";
+    if (value is DateTime) return ((DateTime)value).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    if (value is bool) return ((bool)value) ? "true" : "false";
+    string text = Convert.ToString(value, CultureInfo.InvariantCulture);
+    return text == null ? "" : text;
+  }
+
+  static void WriteErr(string path, Exception ex) {
+    var parts = new List<string>();
+    while (ex != null) {
+      string text = (ex.Message ?? "").Trim();
+      if (text.Length > 0 && !parts.Contains(text)) parts.Add(text);
+      ex = ex.InnerException;
+    }
+    File.WriteAllText(path, string.Join(" ", parts.ToArray()), new UTF8Encoding(false));
+  }
+}
+'@
+  $refs = @(
+    [System.Data.SqlClient.SqlConnection].Assembly.Location,
+    [System.Web.Script.Serialization.JavaScriptSerializer].Assembly.Location
+  )
+  Add-Type -TypeDefinition $source -ReferencedAssemblies $refs
+  $exitCode = [LanzyExport]::Run($builder.ToString(), $env:LANZY_SQL_FILE, $env:LANZY_SQL_OUT, $env:LANZY_SQL_ERR)
+  if ($exitCode -ne 0) { exit $exitCode }
 } catch {
   Write-Err $_
   exit 1
