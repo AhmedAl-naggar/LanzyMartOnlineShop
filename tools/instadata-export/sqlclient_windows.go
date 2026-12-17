@@ -110,22 +110,24 @@ function Cell($value) {
 try {
   Add-Type -AssemblyName System.Data
   Add-Type -AssemblyName System.Web.Extensions
-  # Property assignment on this builder goes through the keyword indexer.
-  # The property name is not a valid keyword, so set the keywords below
-  # and read the finished string with ToString().
+  # Property assignment on this builder is sent through the connection-string
+  # indexer. Windows PowerShell loads the .NET Framework client, and that
+  # client spells the trust-server-certificate keyword without spaces. Call the
+  # property setters so the builder writes keywords it actually accepts.
   $builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
-  $builder['Data Source'] = [string]$env:LANZY_SQL_SERVER
-  $builder['Initial Catalog'] = [string]$env:LANZY_SQL_DATABASE
-  $builder['Encrypt'] = $false
-  $builder['Trust Server Certificate'] = $true
-  $builder['Connect Timeout'] = 30
-  $builder['Pooling'] = $false
-  $builder['Application Name'] = 'LanzyMart Export'
+  $builder.set_DataSource([string]$env:LANZY_SQL_SERVER)
+  $builder.set_InitialCatalog([string]$env:LANZY_SQL_DATABASE)
+  $builder.set_Encrypt($false)
+  $builder.set_ConnectTimeout(30)
+  $builder.set_Pooling($false)
+  $builder.set_ApplicationName('LanzyMart Export')
+  $trust = $builder.GetType().GetMethod('set_TrustServerCertificate')
+  if ($null -ne $trust) { [void]$trust.Invoke($builder, @($true)) }
   if ([string]::IsNullOrWhiteSpace($env:LANZY_SQL_USER)) {
-    $builder['Integrated Security'] = $true
+    $builder.set_IntegratedSecurity($true)
   } else {
-    $builder['User ID'] = [string]$env:LANZY_SQL_USER
-    $builder['Password'] = [string]$env:LANZY_SQL_PASSWORD
+    $builder.set_UserID([string]$env:LANZY_SQL_USER)
+    $builder.set_Password([string]$env:LANZY_SQL_PASSWORD)
   }
   $conn = New-Object System.Data.SqlClient.SqlConnection ($builder.ToString())
   try { $conn.Open() } catch { Write-Err $_; exit 1 }

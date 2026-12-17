@@ -184,23 +184,24 @@ func TestSQLClientUsesTheSSMSServerName(t *testing.T) {
 	}
 }
 
-func TestSQLClientScriptUsesConnectionKeywords(t *testing.T) {
+func TestSQLClientScriptUsesPropertySetters(t *testing.T) {
 	script, err := os.ReadFile("sqlclient_windows.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := string(script)
-	if strings.Contains(text, "$builder.DataSource") || strings.Contains(text, "$builder.ConnectionString") {
-		t.Fatal("PowerShell routes those properties through the keyword indexer and SqlClient rejects DataSource")
+	if strings.Contains(text, "$builder.DataSource") || strings.Contains(text, "$builder.ConnectionString") || strings.Contains(text, "Trust Server Certificate") {
+		t.Fatal("the .NET Framework SQL client rejects those connection keywords")
 	}
-	for _, keyword := range []string{
-		"$builder['Data Source']",
-		"$builder['Initial Catalog']",
-		"$builder['Integrated Security']",
+	for _, call := range []string{
+		"$builder.set_DataSource(",
+		"$builder.set_InitialCatalog(",
+		"$builder.set_IntegratedSecurity(",
+		"set_TrustServerCertificate",
 		"$builder.ToString()",
 	} {
-		if !strings.Contains(text, keyword) {
-			t.Fatalf("missing %s", keyword)
+		if !strings.Contains(text, call) {
+			t.Fatalf("missing %s", call)
 		}
 	}
 }
