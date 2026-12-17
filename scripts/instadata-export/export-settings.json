@@ -5,5 +5,11 @@
   "queryFile": "export-query.sql",
   "user": "",
   "password": "",
-  "searchOtherServers": true
+  "searchOtherServers": true,
+  "githubToken": "",
+  "githubOwner": "AhmedAl-naggar",
+  "githubRepo": "LanzyMartOnlineShop",
+  "githubBranch": "main",
+  "githubCsvPath": "lanzy-products-IMPORT-READY.csv",
+  "githubProductsPath": "public/products.json"
 }

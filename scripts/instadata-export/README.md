@@ -12,6 +12,16 @@ Edit `export-query.sql` to change what is exported. Keep the same column names (
 
 The program signs in with Windows login and tries `(localdb)\MSSQLLocalDB` first (the instance in SSMS), then `.\SPAXET` and `.\SQLEXPRESS` if that one cannot be opened. To force one server, edit `export-settings.json` and set `"searchOtherServers"` to `false`. Fill `"user"` and `"password"` only when the database does not accept Windows login.
 
+## Update the online store without Admin
+
+The phones load the catalog from GitHub Pages. A push of `lanzy-products-IMPORT-READY.csv` to `main` starts that rebuild. `prebuild` turns the CSV into `products.json`.
+
+1. Create a fine-grained GitHub token with **Contents: Read and write** on this repository. This is the same token the Admin screen uses.
+2. On the store PC only, paste it into `export-settings.json` as `"githubToken"`. Leave that copy on the store PC. Do not commit the token.
+3. Double-click `LanzyMart-Export.exe`.
+
+The dated CSV stays next to the program. The repository files `lanzy-products-IMPORT-READY.csv` and `public/products.json` are updated on `main`. When the Pages deploy finishes, the shop shows the new products. Admin → Import CSV is not required.
+
 If Windows SmartScreen appears, choose **More info → Run anyway**. The program is not code-signed.
 
 Rebuild from `tools/instadata-export` with:
