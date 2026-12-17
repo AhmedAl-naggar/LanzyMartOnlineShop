@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -40,28 +41,28 @@ func exportCatalog(dir string, mode publishMode, logf func(string)) (string, err
 	log(fmt.Sprintf("Query file: %s", queryPath))
 
 	var (
-		lastErr error
-		used    string
-		rows    [][]string
+		used     string
+		rows     [][]string
+		failures []string
 	)
 	for _, server := range candidateServers(settings) {
 		log(fmt.Sprintf("Connecting to %s / %s ...", server, settings.Database))
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-		db, openErr := openDB(ctx, server, settings.Database, settings.User, settings.Password)
-		if openErr != nil {
-			lastErr = openErr
-			log("  " + openErr.Error())
-			cancel()
-			continue
-		}
-		rows, err = readProducts(ctx, db, query)
-		_ = db.Close()
+		rows, err = fetchProducts(ctx, server, settings.Database, settings.User, settings.Password, query)
 		cancel()
 		if err != nil {
-			// The instance opened. Another local SQL Server must not replace it.
-			lastErr = fmt.Errorf("%s: %w", server, err)
-			log("  " + lastErr.Error())
-			break
+			var opened queryError
+			if errors.As(err, &opened) {
+				// The instance opened. Another local SQL Server must not replace it.
+				err = fmt.Errorf("%s: %w", server, err)
+				log("  " + err.Error())
+				failures = []string{err.Error()}
+				break
+			}
+			line := server + ": " + err.Error()
+			failures = append(failures, line)
+			log("  " + err.Error())
+			continue
 		}
 		used = server
 		break
@@ -72,10 +73,10 @@ func exportCatalog(dir string, mode publishMode, logf func(string)) (string, err
 			_ = saveSettings(settingsPath, settings)
 		}
 		detail := "no server responded"
-		if lastErr != nil {
-			detail = lastErr.Error()
+		if len(failures) > 0 {
+			detail = strings.Join(failures, "\n")
 		}
-		return "", fmt.Errorf("Could not export products from %s on %s.\n\n%s\n\nUse the server name shown in SSMS, such as .\\SQLEXPRESS or (localdb)\\MSSQLLocalDB. One backslash. Leave the user empty to use Windows login, or turn on Try other SQL Server names.", settings.Database, normalizeServer(settings.Server), detail)
+		return "", fmt.Errorf("Could not export products from %s on %s.\n\n%s\n\nUse the server name shown in SSMS, such as .\\SQLEXPRESS or (localdb)\\MSSQLLocalDB. One backslash. Leave the user empty to use Windows login.", settings.Database, normalizeServer(settings.Server), detail)
 	}
 
 	out := settings.OutputFile

@@ -44,11 +44,8 @@ func defaultSettings() Settings {
 var fallbackServers = []string{
 	`(localdb)\MSSQLLocalDB`,
 	`.\SPAXET`,
-	`localhost\SPAXET`,
 	`.\SQLEXPRESS`,
-	`localhost\SQLEXPRESS`,
-	`(local)`,
-	`localhost`,
+	`(local)\SQLEXPRESS`,
 }
 
 func loadSettings(path string) (Settings, bool, error) {
