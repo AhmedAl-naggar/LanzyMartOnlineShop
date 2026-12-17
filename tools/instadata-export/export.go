@@ -54,14 +54,14 @@ func exportCatalog(dir string, mode publishMode, logf func(string)) (string, err
 			var opened queryError
 			if errors.As(err, &opened) {
 				// The instance opened. Another local SQL Server must not replace it.
-				err = fmt.Errorf("%s: %w", server, err)
+				err = fmt.Errorf("%s", serverFailure(server, err))
 				log("  " + err.Error())
 				failures = []string{err.Error()}
 				break
 			}
-			line := server + ": " + err.Error()
+			line := serverFailure(server, err)
 			failures = append(failures, line)
-			log("  " + err.Error())
+			log("  " + line)
 			continue
 		}
 		used = server
@@ -111,4 +111,16 @@ func exportCatalog(dir string, mode publishMode, logf func(string)) (string, err
 	}
 	message += fmt.Sprintf("\n\nPublished to %s/%s on branch %s.\nThe online store updates when GitHub Pages finishes, usually within a few minutes. Admin upload is not required.\n\nتم النشر على GitHub. المتجر يتحدث بعد انتهاء صفحات GitHub.", settings.GitHubOwner, settings.GitHubRepo, settings.GitHubBranch)
 	return message, nil
+}
+
+// serverFailure names the instance once. SqlClient errors already include it.
+func serverFailure(server string, err error) string {
+	detail := strings.TrimSpace(err.Error())
+	if detail == "" {
+		return server
+	}
+	if strings.HasPrefix(detail, server+":") || strings.HasPrefix(detail, server+" ") {
+		return detail
+	}
+	return server + ": " + detail
 }

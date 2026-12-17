@@ -28,7 +28,7 @@ func fetchProducts(ctx context.Context, server, database, user, password, query 
 		if errors.As(err, &opened) {
 			return nil, err
 		}
-		failures = append(failures, source+": "+err.Error())
+		failures = append(failures, err.Error())
 	}
 	if len(failures) == 0 {
 		return nil, fmt.Errorf("could not connect to %s", server)
@@ -90,8 +90,16 @@ func queryWithSqlClient(ctx context.Context, powershell, server, database, user,
 
 const sqlClientScript = `
 $ErrorActionPreference = 'Stop'
-function Write-Err($message) {
-  [IO.File]::WriteAllText($env:LANZY_SQL_ERR, [string]$message, [Text.UTF8Encoding]::new($false))
+function Write-Err($record) {
+  $parts = New-Object System.Collections.Generic.List[string]
+  $current = $record.Exception
+  while ($null -ne $current) {
+    $text = ([string]$current.Message).Trim()
+    if ($text -ne '' -and -not $parts.Contains($text)) { $parts.Add($text) }
+    $current = $current.InnerException
+  }
+  if ($parts.Count -eq 0) { $parts.Add([string]$record) }
+  [IO.File]::WriteAllText($env:LANZY_SQL_ERR, ($parts -join ' '), [Text.UTF8Encoding]::new($false))
 }
 function Cell($value) {
   if ($null -eq $value -or $value -is [DBNull]) { return '' }
@@ -102,22 +110,25 @@ function Cell($value) {
 try {
   Add-Type -AssemblyName System.Data
   Add-Type -AssemblyName System.Web.Extensions
+  # Property assignment on this builder goes through the keyword indexer.
+  # The property name is not a valid keyword, so set the keywords below
+  # and read the finished string with ToString().
   $builder = New-Object System.Data.SqlClient.SqlConnectionStringBuilder
-  $builder.DataSource = $env:LANZY_SQL_SERVER
-  $builder.InitialCatalog = $env:LANZY_SQL_DATABASE
-  $builder.Encrypt = $false
-  $builder.TrustServerCertificate = $true
-  $builder.ConnectTimeout = 20
-  $builder.Pooling = $false
-  $builder.ApplicationName = 'LanzyMart Export'
+  $builder['Data Source'] = [string]$env:LANZY_SQL_SERVER
+  $builder['Initial Catalog'] = [string]$env:LANZY_SQL_DATABASE
+  $builder['Encrypt'] = $false
+  $builder['Trust Server Certificate'] = $true
+  $builder['Connect Timeout'] = 30
+  $builder['Pooling'] = $false
+  $builder['Application Name'] = 'LanzyMart Export'
   if ([string]::IsNullOrWhiteSpace($env:LANZY_SQL_USER)) {
-    $builder.IntegratedSecurity = $true
+    $builder['Integrated Security'] = $true
   } else {
-    $builder.UserID = $env:LANZY_SQL_USER
-    $builder.Password = $env:LANZY_SQL_PASSWORD
+    $builder['User ID'] = [string]$env:LANZY_SQL_USER
+    $builder['Password'] = [string]$env:LANZY_SQL_PASSWORD
   }
-  $conn = New-Object System.Data.SqlClient.SqlConnection $builder.ConnectionString
-  try { $conn.Open() } catch { Write-Err $_.Exception.Message; exit 1 }
+  $conn = New-Object System.Data.SqlClient.SqlConnection ($builder.ToString())
+  try { $conn.Open() } catch { Write-Err $_; exit 1 }
   try {
     $cmd = $conn.CreateCommand()
     $cmd.CommandTimeout = 180
@@ -142,13 +153,13 @@ try {
     $json = $serializer.Serialize($payload)
     [IO.File]::WriteAllText($env:LANZY_SQL_OUT, $json, [Text.UTF8Encoding]::new($false))
   } catch {
-    Write-Err $_.Exception.Message
+    Write-Err $_
     exit 2
   } finally {
     $conn.Close()
   }
 } catch {
-  Write-Err $_.Exception.Message
+  Write-Err $_
   exit 1
 }
 `
