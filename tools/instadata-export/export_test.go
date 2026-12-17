@@ -164,6 +164,42 @@ func TestCandidateServers(t *testing.T) {
 	if seen[`(localdb)\mssqllocaldb`] != 1 {
 		t.Fatalf("localdb duplicated: %#v", got)
 	}
+	if seen["localhost"] != 0 || seen["(local)"] != 0 {
+		t.Fatalf("default TCP instance is still tried: %#v", got)
+	}
+}
+
+func TestSQLClientSourcesUseSharedMemory(t *testing.T) {
+	localdb := sqlClientSources(`(localdb)\MSSQLLocalDB`)
+	if len(localdb) != 1 || localdb[0] != `(localdb)\MSSQLLocalDB` {
+		t.Fatalf("localdb = %#v", localdb)
+	}
+	express := sqlClientSources(`.\SQLEXPRESS`)
+	if express[0] != `.\SQLEXPRESS` || express[1] != `lpc:.\SQLEXPRESS` {
+		t.Fatalf("express = %#v", express)
+	}
+	joined := strings.Join(express, "\n")
+	if !strings.Contains(joined, `np:\\.\pipe\MSSQL$SQLEXPRESS\sql\query`) || !strings.Contains(joined, `np:\\.\pipe\SQLLocal\MSSQL$SQLEXPRESS`) {
+		t.Fatalf("pipes = %#v", express)
+	}
+	if strings.Contains(joined, ":1433") {
+		t.Fatalf("tcp port was added: %#v", express)
+	}
+}
+
+func TestParseProductPayload(t *testing.T) {
+	columns, _ := json.Marshal(csvHeaders)
+	body := []byte(`{"columns":` + string(columns) + `,"rows":[["6224011823340","6224011823340","سنيكرز"]]}`)
+	rows, err := parseProductPayload(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rows[0][0] != "6224011823340" || rows[0][2] != "سنيكرز" {
+		t.Fatalf("%#v", rows)
+	}
+	if _, err := parseProductPayload([]byte(`{"columns":["Barcode"],"rows":[]}`)); err == nil {
+		t.Fatal("expected a column error")
+	}
 }
 
 func TestLocalDBInstanceAndPipe(t *testing.T) {
