@@ -253,20 +253,28 @@ func TestDialStringsPreferLocalTransports(t *testing.T) {
 	if len(express) != 3 {
 		t.Fatalf("express attempts = %#v", express)
 	}
+	if !strings.Contains(express[0], `np:\\.\pipe\SQLLocal\MSSQL$SQLEXPRESS`) {
+		t.Fatalf("shared memory = %s", express[0])
+	}
+	if !strings.Contains(express[1], `np:\\.\pipe\MSSQL$SQLEXPRESS\sql\query`) {
+		t.Fatalf("named pipe = %s", express[1])
+	}
+	if !strings.Contains(express[2], "protocol=tcp") {
+		t.Fatalf("tcp = %s", express[2])
+	}
 	for _, attempt := range express {
-		if strings.Contains(attempt, `np:\\SQLEXPRESS`) || strings.Contains(attempt, `instance=`) {
-			t.Fatalf("express treated as a pipe: %s", attempt)
+		if strings.Contains(attempt, `protocol=lpc`) || strings.Contains(attempt, `SQLLocal\SQLEXPRESS;`) {
+			t.Fatalf("express used the timing-out pipe: %s", attempt)
 		}
+	}
+	local := dialStrings(`(local)\SQLEXPRESS`, "InstaData", "", "")
+	if !strings.Contains(local[0], `MSSQL$SQLEXPRESS`) {
+		t.Fatalf("(local) = %#v", local)
 	}
 
 	servers := dialStrings(`.\SPAXET`, "InstaData", "", "")
-	if len(servers) != 3 {
+	if len(servers) != 3 || !strings.Contains(servers[0], `MSSQL$SPAXET`) || !strings.Contains(servers[2], "protocol=tcp") {
 		t.Fatalf("attempts = %#v", servers)
-	}
-	for i, protocol := range []string{"lpc", "np", "tcp"} {
-		if !strings.Contains(servers[i], "protocol="+protocol) {
-			t.Fatalf("attempt %d = %s", i, servers[i])
-		}
 	}
 }
 

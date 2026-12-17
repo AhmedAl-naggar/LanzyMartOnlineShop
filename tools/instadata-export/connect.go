@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -50,18 +51,45 @@ func isNamedPipe(server string) bool {
 
 // dialStrings lists connection strings for one server. A LocalDB pipe is
 // addressed with the driver's np: prefix so the full pipe path is used.
-// Other local instances try shared memory, then named pipes, then TCP,
-// because SQL Express often leaves TCP turned off.
+// A local named instance such as .\SQLEXPRESS is opened on the pipes SSMS
+// uses. The driver's shared-memory protocol opens \\.\pipe\SQLLocal\SQLEXPRESS,
+// and that pipe accepts the connection and then waits until it times out.
 func dialStrings(server, database, user, password string) []string {
+	server = normalizeServer(server)
 	if isNamedPipe(server) {
 		return []string{connectionString("np:"+server, database, user, password, "")}
 	}
+	host, instance := splitSQLServer(server)
+	if instance != "" && isLocalSQLHost(host) {
+		return []string{
+			connectionString(`np:\\.\pipe\SQLLocal\MSSQL$`+instance, database, user, password, ""),
+			connectionString(`np:\\.\pipe\MSSQL$`+instance+`\sql\query`, database, user, password, ""),
+			connectionString(server, database, user, password, "tcp"),
+		}
+	}
 	protocols := []string{"lpc", "np", "tcp"}
+	if !isLocalSQLHost(host) {
+		protocols = []string{"tcp"}
+	}
 	out := make([]string, len(protocols))
 	for i, protocol := range protocols {
 		out[i] = connectionString(server, database, user, password, protocol)
 	}
 	return out
+}
+
+func splitSQLServer(server string) (host, instance string) {
+	host, instance, _ = strings.Cut(server, `\`)
+	return host, instance
+}
+
+func isLocalSQLHost(host string) bool {
+	switch strings.ToLower(strings.TrimSpace(host)) {
+	case ".", "(local)", "localhost", "127.0.0.1", "::1":
+		return true
+	}
+	name, err := os.Hostname()
+	return err == nil && name != "" && strings.EqualFold(host, name)
 }
 
 func openDB(ctx context.Context, server, database, user, password string) (*sql.DB, error) {
