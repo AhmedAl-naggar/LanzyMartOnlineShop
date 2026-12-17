@@ -2,7 +2,9 @@
 
 ## Export without SSMS
 
-`LanzyMart-Export.exe` runs the agreed product query and writes a CSV next to the program. The file name includes the export date and time, for example `lanzy-products-IMPORT-READY-2026-12-13_205312.csv`. SSMS is not required.
+`LanzyMart-Export.exe` runs the query in `export-query.sql` and writes a CSV next to the program. The file name includes the export date and time, for example `lanzy-products-IMPORT-READY-2026-12-13_205312.csv`. SSMS is not required.
+
+Edit `export-query.sql` to change what is exported. Keep the same column names (`Barcode`, `Sku`, `NameAr`, and the rest of the shop import columns). `USE` and `GO` lines are ignored. Set `"queryFile"` in `export-settings.json` if the script has another name.
 
 1. Copy `LanzyMart-Export.exe` and `export-settings.json` onto the store PC (the same computer that has InstaData).
 2. Double-click `LanzyMart-Export.exe`.
@@ -23,7 +25,8 @@ GOOS=windows GOARCH=amd64 go build -ldflags "-s -w" -o ../../scripts/instadata-e
 | File | When to use |
 | --- | --- |
 | `LanzyMart-Export.exe` | Double-click export to the shop CSV |
-| `export-settings.json` | SQL Server instance, database, and output file name |
+| `export-query.sql` | The SQL statement the program runs. Edit this to change the export |
+| `export-settings.json` | SQL Server instance, database, query file, and output file name |
 | `Export-LanzyMartOnlineShop-From-InstaData.sql` | Same export in SSMS when `inv.Item` exists (weighted items) |
 | `Export-LanzyMartOnlineShop-From-InstaData-NoInv.sql` | Same export in SSMS if `inv.Item` is missing |
 

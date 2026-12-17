@@ -26,6 +26,13 @@ func run(dir string) int {
 		return 1
 	}
 
+	query, queryPath, err := loadQuery(dir, settings)
+	if err != nil {
+		fail(fmt.Sprintf("Could not read the export query.\n\n%v\n\nEdit export-query.sql next to this program. It must return the shop CSV columns.", err))
+		return 1
+	}
+	fmt.Printf("Query file: %s\n", queryPath)
+
 	var (
 		lastErr error
 		used    string
@@ -41,7 +48,7 @@ func run(dir string) int {
 			cancel()
 			continue
 		}
-		rows, err = readProducts(ctx, db)
+		rows, err = readProducts(ctx, db, query)
 		_ = db.Close()
 		cancel()
 		if err != nil {

@@ -11,6 +11,7 @@ type Settings struct {
 	Server             string `json:"server"`
 	Database           string `json:"database"`
 	OutputFile         string `json:"outputFile"`
+	QueryFile          string `json:"queryFile"`
 	User               string `json:"user"`
 	Password           string `json:"password"`
 	SearchOtherServers bool   `json:"searchOtherServers"`
@@ -21,6 +22,7 @@ func defaultSettings() Settings {
 		Server:             `(localdb)\MSSQLLocalDB`,
 		Database:           "InstaData",
 		OutputFile:         "lanzy-products-IMPORT-READY.csv",
+		QueryFile:          "export-query.sql",
 		SearchOtherServers: true,
 	}
 }
@@ -59,6 +61,9 @@ func loadSettings(path string) (Settings, bool, error) {
 	}
 	if strings.TrimSpace(settings.OutputFile) == "" {
 		settings.OutputFile = defaultSettings().OutputFile
+	}
+	if strings.TrimSpace(settings.QueryFile) == "" {
+		settings.QueryFile = defaultSettings().QueryFile
 	}
 	return settings, true, nil
 }

@@ -258,8 +258,59 @@ func TestLoadSettingsMissingFile(t *testing.T) {
 	if existed {
 		t.Fatal("expected missing file")
 	}
-	if settings.Database != "InstaData" || settings.OutputFile != "lanzy-products-IMPORT-READY.csv" {
+	if settings.Database != "InstaData" || settings.OutputFile != "lanzy-products-IMPORT-READY.csv" || settings.QueryFile != "export-query.sql" {
 		t.Fatalf("%+v", settings)
+	}
+}
+
+func TestPrepareQueryStripsUseAndGo(t *testing.T) {
+	raw := "USE [InstaData];\r\nGO\r\nSELECT 1 AS Barcode\r\nGO\r\n"
+	got, err := prepareQuery(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.ToUpper(got), "USE ") || strings.Contains(strings.ToUpper(got), "\nGO") {
+		t.Fatalf("batch commands kept: %s", got)
+	}
+	if !strings.Contains(got, "SET NOCOUNT ON") || !strings.Contains(got, "SELECT 1 AS Barcode") {
+		t.Fatalf("query = %s", got)
+	}
+	if _, err := prepareQuery("USE [InstaData];\nGO\n"); err == nil {
+		t.Fatal("empty script should fail")
+	}
+}
+
+func TestLoadQueryUsesEditedFile(t *testing.T) {
+	dir := t.TempDir()
+	settings := defaultSettings()
+	query, path, err := loadQuery(dir, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(query, "AS Barcode") {
+		t.Fatal("default query was not loaded")
+	}
+	custom := "SELECT N'1' AS Barcode\n"
+	if err := os.WriteFile(path, []byte("\uFEFF"+custom), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	query, _, err = loadQuery(dir, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(query, "SELECT N'1' AS Barcode") {
+		t.Fatalf("edited query ignored: %s", query)
+	}
+}
+
+func TestCheckExportColumns(t *testing.T) {
+	if err := checkExportColumns(append([]string(nil), csvHeaders...)); err != nil {
+		t.Fatal(err)
+	}
+	wrong := append([]string(nil), csvHeaders...)
+	wrong[0] = "Code"
+	if err := checkExportColumns(wrong); err == nil {
+		t.Fatal("expected a column name error")
 	}
 }
 

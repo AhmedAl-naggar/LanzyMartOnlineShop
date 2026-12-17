@@ -2,6 +2,7 @@
   "server": "(localdb)\\MSSQLLocalDB",
   "database": "InstaData",
   "outputFile": "lanzy-products-IMPORT-READY.csv",
+  "queryFile": "export-query.sql",
   "user": "",
   "password": "",
   "searchOtherServers": true
