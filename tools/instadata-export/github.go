@@ -1,0 +1,169 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+type gitHubPublisher struct {
+	base   string
+	owner  string
+	repo   string
+	branch string
+	token  string
+	client *http.Client
+}
+
+func publisherFrom(settings Settings) gitHubPublisher {
+	return gitHubPublisher{
+		base:   "https://api.github.com",
+		owner:  settings.GitHubOwner,
+		repo:   settings.GitHubRepo,
+		branch: settings.GitHubBranch,
+		token:  strings.TrimSpace(settings.GitHubToken),
+		client: &http.Client{Timeout: 2 * time.Minute},
+	}
+}
+
+// publishCatalog writes the shop CSV and products.json on the repository branch.
+// A push to main starts the Pages build, which is what the phones then load.
+func publishCatalog(ctx context.Context, settings Settings, rows [][]string) error {
+	pub := publisherFrom(settings)
+	if pub.token == "" {
+		return errGitHubTokenMissing
+	}
+	csvBody, err := catalogCSV(rows)
+	if err != nil {
+		return err
+	}
+	jsonBody, err := productsJSON(rows)
+	if err != nil {
+		return err
+	}
+	stamp := time.Now().Format("2006-01-02 15:04")
+	if err := pub.putFile(ctx, settings.GitHubCsvPath, csvBody, "chore: sync product catalog from store export ("+stamp+")"); err != nil {
+		return err
+	}
+	return pub.putFile(ctx, settings.GitHubProductsPath, jsonBody, "chore: sync products.json from store export ("+stamp+")")
+}
+
+var errGitHubTokenMissing = fmt.Errorf("github token is empty")
+
+type gitHubContent struct {
+	SHA     string `json:"sha"`
+	Message string `json:"message"`
+}
+
+type gitHubPut struct {
+	Message string `json:"message"`
+	Content string `json:"content"`
+	Branch  string `json:"branch"`
+	SHA     string `json:"sha,omitempty"`
+}
+
+func (p gitHubPublisher) putFile(ctx context.Context, path string, content []byte, message string) error {
+	var last error
+	for attempt := 0; attempt < 3; attempt++ {
+		sha, err := p.fileSHA(ctx, path)
+		if err != nil {
+			return err
+		}
+		body, err := json.Marshal(gitHubPut{
+			Message: message,
+			Content: base64.StdEncoding.EncodeToString(content),
+			Branch:  p.branch,
+			SHA:     sha,
+		})
+		if err != nil {
+			return err
+		}
+		status, msg, err := p.request(ctx, http.MethodPut, p.contentsURL(path, ""), bytes.NewReader(body))
+		if err != nil {
+			return err
+		}
+		if status >= 200 && status < 300 {
+			return nil
+		}
+		last = fmt.Errorf("GitHub could not update %s (%d): %s", path, status, msg)
+		if status != http.StatusConflict || attempt == 2 {
+			return last
+		}
+	}
+	return last
+}
+
+func (p gitHubPublisher) fileSHA(ctx context.Context, path string) (string, error) {
+	status, raw, err := p.request(ctx, http.MethodGet, p.contentsURL(path, "ref="+url.QueryEscape(p.branch)), nil)
+	if err != nil {
+		return "", err
+	}
+	if status == http.StatusNotFound {
+		return "", nil
+	}
+	if status < 200 || status >= 300 {
+		return "", fmt.Errorf("GitHub could not read %s (%d): %s", path, status, raw)
+	}
+	var body gitHubContent
+	if err := json.Unmarshal([]byte(raw), &body); err != nil {
+		return "", err
+	}
+	return body.SHA, nil
+}
+
+func (p gitHubPublisher) contentsURL(path, query string) string {
+	parts := strings.Split(path, "/")
+	for i, part := range parts {
+		parts[i] = url.PathEscape(part)
+	}
+	u := strings.TrimRight(p.base, "/") + "/repos/" + url.PathEscape(p.owner) + "/" + url.PathEscape(p.repo) + "/contents/" + strings.Join(parts, "/")
+	if query != "" {
+		u += "?" + query
+	}
+	return u
+}
+
+func (p gitHubPublisher) request(ctx context.Context, method, target string, body io.Reader) (int, string, error) {
+	req, err := http.NewRequestWithContext(ctx, method, target, body)
+	if err != nil {
+		return 0, "", err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("Authorization", "Bearer "+p.token)
+	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	req.Header.Set("User-Agent", "LanzyMart-Export")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := p.client.Do(req)
+	if err != nil {
+		return 0, "", err
+	}
+	defer res.Body.Close()
+	payload, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil {
+		return res.StatusCode, "", err
+	}
+	msg := gitHubErrorMessage(payload)
+	if msg == "" {
+		msg = strings.TrimSpace(string(payload))
+	}
+	return res.StatusCode, msg, nil
+}
+
+func gitHubErrorMessage(payload []byte) string {
+	var body struct {
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(payload, &body) != nil {
+		return ""
+	}
+	return body.Message
+}

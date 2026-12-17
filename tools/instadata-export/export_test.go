@@ -2,7 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"encoding/base64"
 	"encoding/csv"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -258,8 +265,146 @@ func TestLoadSettingsMissingFile(t *testing.T) {
 	if existed {
 		t.Fatal("expected missing file")
 	}
-	if settings.Database != "InstaData" || settings.OutputFile != "lanzy-products-IMPORT-READY.csv" {
+	if settings.Database != "InstaData" || settings.OutputFile != "lanzy-products-IMPORT-READY.csv" || settings.QueryFile != "export-query.sql" {
 		t.Fatalf("%+v", settings)
+	}
+}
+
+func TestPrepareQueryStripsUseAndGo(t *testing.T) {
+	raw := "USE [InstaData];\r\nGO\r\nSELECT 1 AS Barcode\r\nGO\r\n"
+	got, err := prepareQuery(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(strings.ToUpper(got), "USE ") || strings.Contains(strings.ToUpper(got), "\nGO") {
+		t.Fatalf("batch commands kept: %s", got)
+	}
+	if !strings.Contains(got, "SET NOCOUNT ON") || !strings.Contains(got, "SELECT 1 AS Barcode") {
+		t.Fatalf("query = %s", got)
+	}
+	if _, err := prepareQuery("USE [InstaData];\nGO\n"); err == nil {
+		t.Fatal("empty script should fail")
+	}
+}
+
+func TestLoadQueryUsesEditedFile(t *testing.T) {
+	dir := t.TempDir()
+	settings := defaultSettings()
+	query, path, err := loadQuery(dir, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(query, "AS Barcode") {
+		t.Fatal("default query was not loaded")
+	}
+	custom := "SELECT N'1' AS Barcode\n"
+	if err := os.WriteFile(path, []byte("\uFEFF"+custom), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	query, _, err = loadQuery(dir, settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(query, "SELECT N'1' AS Barcode") {
+		t.Fatalf("edited query ignored: %s", query)
+	}
+}
+
+func TestProductsJSONMatchesShopShape(t *testing.T) {
+	row := make([]string, len(csvHeaders))
+	row[0] = "6224011823340"
+	row[1] = "6224011823340"
+	row[2] = "سنيكرز"
+	row[6] = "8.0000"
+	row[7] = "11.0000"
+	body, err := productsJSON([][]string{row})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var products []catalogProduct
+	if err := json.Unmarshal(body, &products); err != nil {
+		t.Fatal(err)
+	}
+	if len(products) != 1 || products[0].ID != "6224011823340" || products[0].SalePrice != 11 || products[0].NameAr != "سنيكرز" {
+		t.Fatalf("%+v", products)
+	}
+	if products[0].IsActive != true {
+		t.Fatal("missing active flag")
+	}
+}
+
+func TestPublishCatalogSendsCsvAndProducts(t *testing.T) {
+	var puts []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer test-token" {
+			t.Errorf("auth = %s", r.Header.Get("Authorization"))
+		}
+		if r.Method == http.MethodGet {
+			fmt.Fprintf(w, `{"sha":"abc123"}`)
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		puts = append(puts, r.URL.Path+" "+string(body))
+		w.WriteHeader(http.StatusCreated)
+		fmt.Fprint(w, `{"content":{"sha":"def"}}`)
+	}))
+	defer server.Close()
+
+	row := make([]string, len(csvHeaders))
+	row[0], row[1], row[2], row[7] = "6224011823340", "6224011823340", "اسم", "11"
+	settings := defaultSettings()
+	settings.GitHubToken = "test-token"
+	pub := publisherFrom(settings)
+	pub.base = server.URL
+	pub.client = server.Client()
+	csvBody, err := catalogCSV([][]string{row})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jsonBody, err := productsJSON([][]string{row})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := pub.putFile(ctx, settings.GitHubCsvPath, csvBody, "catalog"); err != nil {
+		t.Fatal(err)
+	}
+	if err := pub.putFile(ctx, settings.GitHubProductsPath, jsonBody, "products"); err != nil {
+		t.Fatal(err)
+	}
+	if len(puts) != 2 {
+		t.Fatalf("puts = %d", len(puts))
+	}
+	if !strings.Contains(puts[0], "/contents/lanzy-products-IMPORT-READY.csv") || !strings.Contains(puts[0], `"sha":"abc123"`) {
+		t.Fatalf("csv put = %s", puts[0])
+	}
+	if !strings.Contains(puts[1], "/contents/public/products.json") || !strings.Contains(puts[1], `"sha":"abc123"`) {
+		t.Fatalf("json put = %s", puts[1])
+	}
+	var sent struct {
+		Content string `json:"content"`
+	}
+	start := strings.Index(puts[1], "{")
+	if err := json.Unmarshal([]byte(puts[1][start:]), &sent); err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := base64.StdEncoding.DecodeString(sent.Content)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(decoded, []byte("6224011823340")) {
+		t.Fatalf("products = %s", decoded)
+	}
+}
+
+func TestCheckExportColumns(t *testing.T) {
+	if err := checkExportColumns(append([]string(nil), csvHeaders...)); err != nil {
+		t.Fatal(err)
+	}
+	wrong := append([]string(nil), csvHeaders...)
+	wrong[0] = "Code"
+	if err := checkExportColumns(wrong); err == nil {
+		t.Fatal("expected a column name error")
 	}
 }
 

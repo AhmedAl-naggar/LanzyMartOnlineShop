@@ -2,13 +2,25 @@
 
 ## Export without SSMS
 
-`LanzyMart-Export.exe` runs the agreed product query and writes a CSV next to the program. The file name includes the export date and time, for example `lanzy-products-IMPORT-READY-2026-12-13_205312.csv`. SSMS is not required.
+`LanzyMart-Export.exe` runs the query in `export-query.sql` and writes a CSV next to the program. The file name includes the export date and time, for example `lanzy-products-IMPORT-READY-2026-12-13_205312.csv`. SSMS is not required.
+
+Edit `export-query.sql` to change what is exported. Keep the same column names (`Barcode`, `Sku`, `NameAr`, and the rest of the shop import columns). `USE` and `GO` lines are ignored. Set `"queryFile"` in `export-settings.json` if the script has another name.
 
 1. Copy `LanzyMart-Export.exe` and `export-settings.json` onto the store PC (the same computer that has InstaData).
 2. Double-click `LanzyMart-Export.exe`.
 3. When the window says how many products were exported, import that CSV in the shop: **Admin → Import CSV → Publish**.
 
 The program signs in with Windows login and tries `(localdb)\MSSQLLocalDB` first (the instance in SSMS), then `.\SPAXET` and `.\SQLEXPRESS` if that one cannot be opened. To force one server, edit `export-settings.json` and set `"searchOtherServers"` to `false`. Fill `"user"` and `"password"` only when the database does not accept Windows login.
+
+## Update the online store without Admin
+
+The phones load the catalog from GitHub Pages. A push of `lanzy-products-IMPORT-READY.csv` to `main` starts that rebuild. `prebuild` turns the CSV into `products.json`.
+
+1. Create a fine-grained GitHub token with **Contents: Read and write** on this repository. This is the same token the Admin screen uses.
+2. On the store PC only, paste it into `export-settings.json` as `"githubToken"`. Leave that copy on the store PC. Do not commit the token.
+3. Double-click `LanzyMart-Export.exe`.
+
+The dated CSV stays next to the program. The repository files `lanzy-products-IMPORT-READY.csv` and `public/products.json` are updated on `main`. When the Pages deploy finishes, the shop shows the new products. Admin → Import CSV is not required.
 
 If Windows SmartScreen appears, choose **More info → Run anyway**. The program is not code-signed.
 
@@ -23,7 +35,8 @@ GOOS=windows GOARCH=amd64 go build -ldflags "-s -w" -o ../../scripts/instadata-e
 | File | When to use |
 | --- | --- |
 | `LanzyMart-Export.exe` | Double-click export to the shop CSV |
-| `export-settings.json` | SQL Server instance, database, and output file name |
+| `export-query.sql` | The SQL statement the program runs. Edit this to change the export |
+| `export-settings.json` | SQL Server instance, database, query file, and output file name |
 | `Export-LanzyMartOnlineShop-From-InstaData.sql` | Same export in SSMS when `inv.Item` exists (weighted items) |
 | `Export-LanzyMartOnlineShop-From-InstaData-NoInv.sql` | Same export in SSMS if `inv.Item` is missing |
 

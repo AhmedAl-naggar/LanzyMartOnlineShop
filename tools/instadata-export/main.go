@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -26,6 +27,13 @@ func run(dir string) int {
 		return 1
 	}
 
+	query, queryPath, err := loadQuery(dir, settings)
+	if err != nil {
+		fail(fmt.Sprintf("Could not read the export query.\n\n%v\n\nEdit export-query.sql next to this program. It must return the shop CSV columns.", err))
+		return 1
+	}
+	fmt.Printf("Query file: %s\n", queryPath)
+
 	var (
 		lastErr error
 		used    string
@@ -41,7 +49,7 @@ func run(dir string) int {
 			cancel()
 			continue
 		}
-		rows, err = readProducts(ctx, db)
+		rows, err = readProducts(ctx, db, query)
 		_ = db.Close()
 		cancel()
 		if err != nil {
@@ -80,7 +88,20 @@ func run(dir string) int {
 		_ = saveSettings(settingsPath, settings)
 	}
 
-	message := fmt.Sprintf("Exported %d products from %s.\n\n%s\n\nIn the shop: Admin → Import CSV → Publish.\n\nتم تصدير %d منتجاً. استورد الملف من شاشة الأدمن ثم انشره.", len(rows), used, out, len(rows))
+	message := fmt.Sprintf("Exported %d products from %s.\n\n%s", len(rows), used, out)
+	if strings.TrimSpace(settings.GitHubToken) == "" {
+		message += "\n\nThe online store was not updated. Put a GitHub token in githubToken inside export-settings.json, then run this program again. The store updates by itself after that. No Admin upload is required.\n\nتم حفظ الملف. أضف رمز GitHub في الإعدادات ليصل الكتالوج للمتجر بدون شاشة الأدمن."
+	} else {
+		fmt.Println("Publishing catalog to GitHub...")
+		pubCtx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		pubErr := publishCatalog(pubCtx, settings, rows)
+		cancel()
+		if pubErr != nil {
+			fail(fmt.Sprintf("%s\n\nGitHub was not updated.\n\n%v\n\nThe token needs Contents: Read and write on %s/%s.", message, pubErr, settings.GitHubOwner, settings.GitHubRepo))
+			return 1
+		}
+		message += fmt.Sprintf("\n\nPublished to %s/%s on branch %s.\nThe online store updates when GitHub Pages finishes, usually within a few minutes. Admin upload is not required.\n\nتم النشر على GitHub. المتجر يتحدث بعد انتهاء صفحات GitHub.", settings.GitHubOwner, settings.GitHubRepo, settings.GitHubBranch)
+	}
 	fmt.Println(message)
 	notify("LanzyMart export", message, false)
 	return 0
