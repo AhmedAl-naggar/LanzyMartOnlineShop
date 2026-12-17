@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -169,21 +170,49 @@ func TestCandidateServers(t *testing.T) {
 	}
 }
 
-func TestSQLClientSourcesUseSharedMemory(t *testing.T) {
+func TestSQLClientUsesTheSSMSServerName(t *testing.T) {
 	localdb := sqlClientSources(`(localdb)\MSSQLLocalDB`)
 	if len(localdb) != 1 || localdb[0] != `(localdb)\MSSQLLocalDB` {
 		t.Fatalf("localdb = %#v", localdb)
 	}
 	express := sqlClientSources(`.\SQLEXPRESS`)
-	if express[0] != `.\SQLEXPRESS` || express[1] != `lpc:.\SQLEXPRESS` {
+	if len(express) != 1 || express[0] != `.\SQLEXPRESS` {
 		t.Fatalf("express = %#v", express)
 	}
-	joined := strings.Join(express, "\n")
-	if !strings.Contains(joined, `np:\\.\pipe\MSSQL$SQLEXPRESS\sql\query`) || !strings.Contains(joined, `np:\\.\pipe\SQLLocal\MSSQL$SQLEXPRESS`) {
-		t.Fatalf("pipes = %#v", express)
+	if strings.Contains(express[0], "lpc:") || strings.Contains(express[0], `pipe`) {
+		t.Fatalf("protocol prefix was added: %#v", express)
 	}
-	if strings.Contains(joined, ":1433") {
-		t.Fatalf("tcp port was added: %#v", express)
+}
+
+func TestSQLClientScriptUsesConnectionKeywords(t *testing.T) {
+	script, err := os.ReadFile("sqlclient_windows.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(script)
+	if strings.Contains(text, "$builder.DataSource") || strings.Contains(text, "$builder.ConnectionString") {
+		t.Fatal("PowerShell routes those properties through the keyword indexer and SqlClient rejects DataSource")
+	}
+	for _, keyword := range []string{
+		"$builder['Data Source']",
+		"$builder['Initial Catalog']",
+		"$builder['Integrated Security']",
+		"$builder.ToString()",
+	} {
+		if !strings.Contains(text, keyword) {
+			t.Fatalf("missing %s", keyword)
+		}
+	}
+}
+
+func TestServerFailureDoesNotRepeatTheName(t *testing.T) {
+	once := serverFailure(`(localdb)\MSSQLLocalDB`, errors.New("login failed"))
+	if once != `(localdb)\MSSQLLocalDB: login failed` {
+		t.Fatalf("once = %q", once)
+	}
+	already := serverFailure(`(localdb)\MSSQLLocalDB`, errors.New("(localdb)\\MSSQLLocalDB: login failed"))
+	if already != `(localdb)\MSSQLLocalDB: login failed` {
+		t.Fatalf("already = %q", already)
 	}
 }
 

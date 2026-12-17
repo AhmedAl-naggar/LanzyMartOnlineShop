@@ -29,23 +29,16 @@ func fetchProductsDriver(ctx context.Context, server, database, user, password, 
 	return rows, nil
 }
 
-// sqlClientSources are the names the Windows SQL client should try.
-// lpc: forces the shared-memory path SSMS uses. TCP 1433 is not one of them.
+// sqlClientSources is the server name passed to System.Data.SqlClient.
+// That client picks shared memory, a named pipe, or TCP the same way SSMS
+// does. Protocol prefixes such as lpc: and np: are for the Go driver only;
+// SqlClient rejects them or treats them as a different server.
 func sqlClientSources(server string) []string {
 	server = normalizeServer(server)
-	if _, ok := localDBInstanceName(server); ok {
-		return []string{server}
+	if server == "" {
+		return nil
 	}
-	host, instance := splitSQLServer(server)
-	out := []string{server}
-	if instance != "" && isLocalSQLHost(host) {
-		out = append(out,
-			"lpc:"+server,
-			`np:\\.\pipe\MSSQL$`+instance+`\sql\query`,
-			`np:\\.\pipe\SQLLocal\MSSQL$`+instance,
-		)
-	}
-	return out
+	return []string{server}
 }
 
 func parseProductPayload(data []byte) ([][]string, error) {
