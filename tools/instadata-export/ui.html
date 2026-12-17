@@ -135,6 +135,7 @@
         <div>
           <label for="server" id="serverLabel">SQL Server</label>
           <input id="server" type="text" autocomplete="off" spellcheck="false" />
+          <span class="hint" id="serverHint">Use the name from SSMS, such as .\SQLEXPRESS or (localdb)\MSSQLLocalDB.</span>
         </div>
         <div>
           <label for="database" id="databaseLabel">Database</label>
@@ -232,6 +233,7 @@
         savedTitle: "Settings saved",
         savedBody: "The next export on this computer uses these settings.",
         server: "SQL Server",
+        serverHint: "Use the name from SSMS, such as .\\SQLEXPRESS or (localdb)\\MSSQLLocalDB.",
         database: "Database",
         windows: "Windows login",
         search: "Try other SQL Server names",
@@ -269,6 +271,7 @@
         savedTitle: "تم حفظ الإعدادات",
         savedBody: "التصدير التالي على هذا الجهاز يستخدم هذه الإعدادات.",
         server: "خادم SQL",
+        serverHint: "استخدم الاسم الظاهر في SSMS، مثل .\\SQLEXPRESS أو (localdb)\\MSSQLLocalDB.",
         database: "قاعدة البيانات",
         windows: "دخول ويندوز",
         search: "جرّب أسماء خوادم أخرى",
@@ -347,6 +350,7 @@
       els.tagline.textContent = t("tagline")
       els.lang.textContent = t("lang")
       document.getElementById("serverLabel").textContent = t("server")
+      document.getElementById("serverHint").textContent = t("serverHint")
       document.getElementById("databaseLabel").textContent = t("database")
       document.getElementById("windowsLabel").textContent = t("windows")
       document.getElementById("searchLabel").textContent = t("search")

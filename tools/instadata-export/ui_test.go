@@ -159,6 +159,35 @@ func TestUISettingsHideSecrets(t *testing.T) {
 	if replaced.GitHubOwner != "AhmedAl-naggar" || replaced.QueryFile != "custom.sql" {
 		t.Fatalf("defaults or query file = %+v", replaced)
 	}
+
+	rec = localJSON(t, app, http.MethodPut, "/api/settings", `{
+		"server":".\\\\SQLEXPRESS",
+		"database":"InstaData",
+		"outputFile":"lanzy-products-IMPORT-READY.csv",
+		"queryFile":"export-query.sql",
+		"user":"",
+		"password":"",
+		"windowsLogin":true,
+		"clearPassword":false,
+		"searchOtherServers":false,
+		"githubToken":"",
+		"clearToken":true,
+		"githubOwner":"AhmedAl-naggar",
+		"githubRepo":"LanzyMartOnlineShop",
+		"githubBranch":"main",
+		"githubCsvPath":"lanzy-products-IMPORT-READY.csv",
+		"githubProductsPath":"public/products.json"
+	}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("normalize = %d %s", rec.Code, rec.Body)
+	}
+	normalized, _, err := loadSettings(filepath.Join(dir, "export-settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if normalized.Server != `.\SQLEXPRESS` {
+		t.Fatalf("server = %q", normalized.Server)
+	}
 }
 
 func TestUIQueryRoundTrip(t *testing.T) {

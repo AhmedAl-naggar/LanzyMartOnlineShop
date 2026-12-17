@@ -141,6 +141,14 @@ func TestCandidateServers(t *testing.T) {
 		t.Fatalf("pinned = %#v", got)
 	}
 
+	weird := defaultSettings()
+	weird.Server = `\\SQLEXPRESS`
+	weird.SearchOtherServers = false
+	got = candidateServers(weird)
+	if len(got) != 1 || got[0] != `.\SQLEXPRESS` {
+		t.Fatalf("normalized = %#v", got)
+	}
+
 	search := defaultSettings()
 	got = candidateServers(search)
 	if got[0] != `(localdb)\MSSQLLocalDB` {
@@ -215,6 +223,40 @@ func TestDialStringsPreferLocalTransports(t *testing.T) {
 	}
 	if strings.Contains(got[0], "protocol=") {
 		t.Fatalf("np: prefix already selects the pipe: %s", got[0])
+	}
+
+	if got := normalizeServer(`\\SQLEXPRESS`); got != `.\SQLEXPRESS` {
+		t.Fatalf("double slash = %q", got)
+	}
+	if got := normalizeServer(`.\SQLEXPRESS`); got != `.\SQLEXPRESS` {
+		t.Fatalf("already normal = %q", got)
+	}
+	if got := normalizeServer(`.\\SQLEXPRESS`); got != `.\SQLEXPRESS` {
+		t.Fatalf("dot and extra slash = %q", got)
+	}
+	if got := normalizeServer(`\SQLEXPRESS`); got != `.\SQLEXPRESS` {
+		t.Fatalf("leading slash = %q", got)
+	}
+	if got := normalizeServer(`(localdb)\MSSQLLocalDB`); got != `(localdb)\MSSQLLocalDB` {
+		t.Fatalf("localdb = %q", got)
+	}
+	if got := normalizeServer(`(localdb)\\MSSQLLocalDB`); got != `(localdb)\MSSQLLocalDB` {
+		t.Fatalf("localdb extra slash = %q", got)
+	}
+	if got := normalizeServer(`localhost\\SQLEXPRESS`); got != `localhost\SQLEXPRESS` {
+		t.Fatalf("host extra slash = %q", got)
+	}
+	if got := normalizeServer(pipe); got != pipe {
+		t.Fatalf("pipe changed: %q", got)
+	}
+	express := dialStrings(`\\SQLEXPRESS`, "InstaData", "", "")
+	if len(express) != 3 {
+		t.Fatalf("express attempts = %#v", express)
+	}
+	for _, attempt := range express {
+		if strings.Contains(attempt, `np:\\SQLEXPRESS`) || strings.Contains(attempt, `instance=`) {
+			t.Fatalf("express treated as a pipe: %s", attempt)
+		}
 	}
 
 	servers := dialStrings(`.\SPAXET`, "InstaData", "", "")

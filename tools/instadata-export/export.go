@@ -75,7 +75,7 @@ func exportCatalog(dir string, mode publishMode, logf func(string)) (string, err
 		if lastErr != nil {
 			detail = lastErr.Error()
 		}
-		return "", fmt.Errorf("Could not export products from %s.\n\n%s\n\nEdit the server name. Use the name shown in SSMS, for example (localdb)\\MSSQLLocalDB or .\\SPAXET. Leave the user empty to use Windows login.", settings.Database, detail)
+		return "", fmt.Errorf("Could not export products from %s on %s.\n\n%s\n\nUse the server name shown in SSMS, such as .\\SQLEXPRESS or (localdb)\\MSSQLLocalDB. One backslash. Leave the user empty to use Windows login, or turn on Try other SQL Server names.", settings.Database, normalizeServer(settings.Server), detail)
 	}
 
 	out := settings.OutputFile
