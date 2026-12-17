@@ -1,0 +1,8 @@
+{
+  "server": "(localdb)\\MSSQLLocalDB",
+  "database": "InstaData",
+  "outputFile": "lanzy-products-IMPORT-READY.csv",
+  "user": "",
+  "password": "",
+  "searchOtherServers": true
+}
