@@ -5,7 +5,9 @@ package main
 import (
 	"net/url"
 	"strings"
+	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -114,7 +116,11 @@ func winHTTPResolve(target string, autoDetect bool, autoURL string) (list, bypas
 	if session == 0 {
 		return "", "", false
 	}
-	defer procWinHttpCloseHandle.Call(session)
+	var closeOnce sync.Once
+	closeSession := func() {
+		closeOnce.Do(func() { procWinHttpCloseHandle.Call(session) })
+	}
+	defer closeSession()
 
 	targetPtr, err := syscall.UTF16PtrFromString(target)
 	if err != nil {
@@ -136,11 +142,35 @@ func winHTTPResolve(target string, autoDetect bool, autoURL string) (list, bypas
 	if opts.dwFlags == 0 {
 		return "", "", false
 	}
+	type lookup struct {
+		list, bypass string
+		found        bool
+	}
+	done := make(chan lookup, 1)
+	go func() {
+		list, bypass, found := winHTTPQueryProxy(session, targetPtr, &opts)
+		done <- lookup{list: list, bypass: bypass, found: found}
+	}()
+	// The publish deadline does not interrupt this Windows call. Close the
+	// session so a stalled automatic lookup cannot leave the export running.
+	timer := time.NewTimer(8 * time.Second)
+	defer timer.Stop()
+	select {
+	case res := <-done:
+		return res.list, res.bypass, res.found
+	case <-timer.C:
+		closeSession()
+		<-done
+		return "", "", false
+	}
+}
+
+func winHTTPQueryProxy(session uintptr, target *uint16, opts *winHTTPAutoProxyOptions) (list, bypass string, found bool) {
 	var info winHTTPProxyInfo
 	ok, _, _ := procWinHttpGetProxyForUrl.Call(
 		session,
-		uintptr(unsafe.Pointer(targetPtr)),
-		uintptr(unsafe.Pointer(&opts)),
+		uintptr(unsafe.Pointer(target)),
+		uintptr(unsafe.Pointer(opts)),
 		uintptr(unsafe.Pointer(&info)),
 	)
 	if ok == 0 {
