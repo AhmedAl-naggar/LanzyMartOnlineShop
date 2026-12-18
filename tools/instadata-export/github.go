@@ -35,11 +35,18 @@ func publisherFrom(settings Settings) gitHubPublisher {
 	}
 }
 
-// githubHTTPClient uses the same proxy as the browser. On the store PC the
-// browser can open api.github.com while a direct connection to GitHub's
-// address times out, because only the proxy path is on the URL allow list.
+// githubHTTPClient uses the same proxy address as the browser, then sends the
+// catalog itself. Asking Windows to send the body timed out on the store PC
+// with WinHTTP error 12002. Resolving the proxy and sending through it is the
+// path that published the catalog.
 func githubHTTPClient() *http.Client {
 	return &http.Client{Timeout: 2 * time.Minute, Transport: githubRoundTripper()}
+}
+
+func githubRoundTripper() http.RoundTripper {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = proxyForRequest
+	return transport
 }
 
 // githubFailureHint explains a publish error without blaming the token for a
