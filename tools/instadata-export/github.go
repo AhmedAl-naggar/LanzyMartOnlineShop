@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -29,8 +31,51 @@ func publisherFrom(settings Settings) gitHubPublisher {
 		repo:   settings.GitHubRepo,
 		branch: settings.GitHubBranch,
 		token:  strings.TrimSpace(settings.GitHubToken),
-		client: &http.Client{Timeout: 2 * time.Minute},
+		client: githubHTTPClient(),
 	}
+}
+
+// githubHTTPClient uses the same proxy as the browser. On the store PC the
+// browser can open api.github.com while a direct connection to GitHub's
+// address times out, because only the proxy path is on the URL allow list.
+func githubHTTPClient() *http.Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = proxyForRequest
+	return &http.Client{Timeout: 2 * time.Minute, Transport: transport}
+}
+
+// githubFailureHint explains a publish error without blaming the token for a
+// network block.
+func githubFailureHint(err error, owner, repo string) string {
+	if githubNetworkError(err) {
+		return "This PC could not reach https://api.github.com. The export uses the same proxy as the browser. Allow that host on port 443."
+	}
+	return fmt.Sprintf("The token needs Contents: Read and write on %s/%s.", owner, repo)
+}
+
+func githubNetworkError(err error) bool {
+	if err == nil {
+		return false
+	}
+	var netErr net.Error
+	if errors.As(err, &netErr) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	for _, part := range []string{
+		"tls handshake",
+		"connectex",
+		"connection attempt failed",
+		"i/o timeout",
+		"no such host",
+		"connection refused",
+		"dial tcp",
+	} {
+		if strings.Contains(msg, part) {
+			return true
+		}
+	}
+	return false
 }
 
 // publishCatalog writes the shop CSV and products.json on the repository branch.
