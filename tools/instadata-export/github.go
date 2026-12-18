@@ -39,9 +39,7 @@ func publisherFrom(settings Settings) gitHubPublisher {
 // browser can open api.github.com while a direct connection to GitHub's
 // address times out, because only the proxy path is on the URL allow list.
 func githubHTTPClient() *http.Client {
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = proxyForRequest
-	return &http.Client{Timeout: 2 * time.Minute, Transport: transport}
+	return &http.Client{Timeout: 2 * time.Minute, Transport: githubRoundTripper()}
 }
 
 // githubFailureHint explains a publish error without blaming the token for a
@@ -70,6 +68,7 @@ func githubNetworkError(err error) bool {
 		"no such host",
 		"connection refused",
 		"dial tcp",
+		"windows proxy",
 	} {
 		if strings.Contains(msg, part) {
 			return true
