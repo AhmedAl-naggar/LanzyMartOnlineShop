@@ -22,6 +22,8 @@ The phones load the catalog from GitHub Pages. A push of `lanzy-products-IMPORT-
 2. On the store PC only, paste it into the **GitHub token** box on the export page. The page saves it in `export-settings.json` next to the program. Do not commit the token.
 3. Double-click `LanzyMart-Export.exe`, leave **Update the online shop** checked, and choose **Export now**.
 
+The program reaches GitHub at `https://api.github.com` on port 443. It uses the Windows proxy, the same one the browser uses. A direct connection to GitHub's address is not required.
+
 The dated CSV stays next to the program. The repository files `lanzy-products-IMPORT-READY.csv` and `public/products.json` are updated on `main`. When the Pages deploy finishes, the shop shows the new products. Admin → Import CSV is not required.
 
 If Windows SmartScreen appears, choose **More info → Run anyway**. The program is not code-signed.

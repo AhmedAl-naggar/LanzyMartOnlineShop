@@ -107,7 +107,7 @@ func exportCatalog(dir string, mode publishMode, logf func(string)) (string, err
 	pubErr := publishCatalog(pubCtx, settings, rows)
 	cancel()
 	if pubErr != nil {
-		return "", fmt.Errorf("%s\n\nGitHub was not updated.\n\n%w\n\nThe token needs Contents: Read and write on %s/%s.", message, pubErr, settings.GitHubOwner, settings.GitHubRepo)
+		return "", fmt.Errorf("%s\n\nGitHub was not updated.\n\n%w\n\n%s", message, pubErr, githubFailureHint(pubErr, settings.GitHubOwner, settings.GitHubRepo))
 	}
 	message += fmt.Sprintf("\n\nPublished to %s/%s on branch %s.\nThe online store updates when GitHub Pages finishes, usually within a few minutes. Admin upload is not required.\n\nتم النشر على GitHub. المتجر يتحدث بعد انتهاء صفحات GitHub.", settings.GitHubOwner, settings.GitHubRepo, settings.GitHubBranch)
 	return message, nil
