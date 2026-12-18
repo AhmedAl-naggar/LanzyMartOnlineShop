@@ -35,18 +35,54 @@ func publisherFrom(settings Settings) gitHubPublisher {
 	}
 }
 
-// githubHTTPClient uses the same proxy as the browser. On the store PC the
-// browser can open api.github.com while a direct connection to GitHub's
-// address times out, because only the proxy path is on the URL allow list.
+// githubHTTPClient sends the catalog through the proxy configured for the
+// browser. A direct connection to GitHub is what the whitelist blocks. The
+// earlier publish happened while this PC had open internet, so it does not
+// show that a direct connection works here.
 func githubHTTPClient() *http.Client {
-	return &http.Client{Timeout: 2 * time.Minute, Transport: githubRoundTripper()}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = proxyForRequest
+	transport.TLSHandshakeTimeout = 20 * time.Second
+	return &http.Client{Timeout: 2 * time.Minute, Transport: reportingTransport{base: transport}}
+}
+
+type reportingTransport struct {
+	base http.RoundTripper
+}
+
+func (t reportingTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	proxy, err := proxyForRequest(req)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := t.base.RoundTrip(req)
+	if err != nil {
+		return nil, annotateProxyError(proxy, err)
+	}
+	return resp, nil
+}
+
+func annotateProxyError(proxy *url.URL, err error) error {
+	if err == nil {
+		return nil
+	}
+	if proxy == nil || proxy.Host == "" {
+		return fmt.Errorf("no Windows proxy is configured, so the program contacted GitHub directly and the whitelist did not answer: %w", err)
+	}
+	return fmt.Errorf("the program sent the catalog through proxy %s and that connection failed: %w", proxy.Host, err)
 }
 
 // githubFailureHint explains a publish error without blaming the token for a
 // network block.
 func githubFailureHint(err error, owner, repo string) string {
 	if githubNetworkError(err) {
-		return "This PC could not reach https://api.github.com. The export uses the same proxy as the browser. Allow that host on port 443."
+		if strings.Contains(err.Error(), "no Windows proxy is configured") {
+			return "Windows Internet Settings has no proxy for this program. In Internet Options, set the same proxy the browser uses for https://api.github.com, then export again."
+		}
+		if strings.Contains(err.Error(), "through proxy") {
+			return "The program used the proxy named above. That proxy must allow https://api.github.com on port 443."
+		}
+		return "This PC could not reach https://api.github.com through the Windows proxy. Allow that host on port 443."
 	}
 	return fmt.Sprintf("The token needs Contents: Read and write on %s/%s.", owner, repo)
 }
