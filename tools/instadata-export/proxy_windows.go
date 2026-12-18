@@ -67,7 +67,8 @@ func systemProxy(target *url.URL) (*url.URL, error) {
 }
 
 // winHTTPProxy asks Windows which proxy the browser would use for target.
-// A lookup failure falls back to a direct connection.
+// A failed automatic lookup uses the manual proxy. A successful direct
+// result stays direct, even when a manual proxy is also configured.
 func winHTTPProxy(target string) (list, bypass string) {
 	var cfg winHTTPCurrentUserIEProxyConfig
 	ok, _, _ := procWinHttpGetIEProxyConfigForCurrentUser.Call(uintptr(unsafe.Pointer(&cfg)))
@@ -84,8 +85,8 @@ func winHTTPProxy(target string) (list, bypass string) {
 	if cfg.fAutoDetect == 0 && autoURL == "" {
 		return staticProxy, staticBypass
 	}
-	resolved, resolvedBypass := winHTTPResolve(target, cfg.fAutoDetect != 0, autoURL)
-	if resolved == "" {
+	resolved, resolvedBypass, found := winHTTPResolve(target, cfg.fAutoDetect != 0, autoURL)
+	if !found {
 		return staticProxy, staticBypass
 	}
 	if resolvedBypass == "" {
@@ -94,10 +95,10 @@ func winHTTPProxy(target string) (list, bypass string) {
 	return resolved, resolvedBypass
 }
 
-func winHTTPResolve(target string, autoDetect bool, autoURL string) (string, string) {
+func winHTTPResolve(target string, autoDetect bool, autoURL string) (list, bypass string, found bool) {
 	userAgent, err := syscall.UTF16PtrFromString("LanzyMart Export")
 	if err != nil {
-		return "", ""
+		return "", "", false
 	}
 	session, _, _ := procWinHttpOpen.Call(
 		uintptr(unsafe.Pointer(userAgent)),
@@ -105,13 +106,13 @@ func winHTTPResolve(target string, autoDetect bool, autoURL string) (string, str
 		0, 0, 0,
 	)
 	if session == 0 {
-		return "", ""
+		return "", "", false
 	}
 	defer procWinHttpCloseHandle.Call(session)
 
 	targetPtr, err := syscall.UTF16PtrFromString(target)
 	if err != nil {
-		return "", ""
+		return "", "", false
 	}
 	opts := winHTTPAutoProxyOptions{fAutoLogonIfChallenged: 1}
 	if autoDetect {
@@ -121,13 +122,13 @@ func winHTTPResolve(target string, autoDetect bool, autoURL string) (string, str
 	if autoURL != "" {
 		autoPtr, err := syscall.UTF16PtrFromString(autoURL)
 		if err != nil {
-			return "", ""
+			return "", "", false
 		}
 		opts.dwFlags |= winHTTPAutoProxyConfigURL
 		opts.lpszAutoConfigUrl = autoPtr
 	}
 	if opts.dwFlags == 0 {
-		return "", ""
+		return "", "", false
 	}
 	var info winHTTPProxyInfo
 	ok, _, _ := procWinHttpGetProxyForUrl.Call(
@@ -137,14 +138,15 @@ func winHTTPResolve(target string, autoDetect bool, autoURL string) (string, str
 		uintptr(unsafe.Pointer(&info)),
 	)
 	if ok == 0 {
-		return "", ""
+		return "", "", false
 	}
 	defer globalFree(info.lpszProxy)
 	defer globalFree(info.lpszProxyBypass)
+	bypass = utf16PtrToString(info.lpszProxyBypass)
 	if info.dwAccessType == winHTTPAccessTypeNoProxy {
-		return "", ""
+		return "", bypass, true
 	}
-	return utf16PtrToString(info.lpszProxy), utf16PtrToString(info.lpszProxyBypass)
+	return utf16PtrToString(info.lpszProxy), bypass, true
 }
 
 func globalFree(ptr *uint16) {
