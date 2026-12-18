@@ -82,8 +82,14 @@ func winHTTPProxy(target string) (list, bypass string) {
 	staticProxy := utf16PtrToString(cfg.lpszProxy)
 	staticBypass := utf16PtrToString(cfg.lpszProxyBypass)
 	autoURL := utf16PtrToString(cfg.lpszAutoConfigUrl)
-	if cfg.fAutoDetect == 0 && autoURL == "" {
+	// The manual proxy is the browser's "Use a proxy server" setting.
+	// Automatic detection on a whitelist network can hang or return a direct
+	// connection, which this firewall then drops.
+	if strings.TrimSpace(staticProxy) != "" {
 		return staticProxy, staticBypass
+	}
+	if cfg.fAutoDetect == 0 && autoURL == "" {
+		return "", staticBypass
 	}
 	resolved, resolvedBypass, found := winHTTPResolve(target, cfg.fAutoDetect != 0, autoURL)
 	if !found {

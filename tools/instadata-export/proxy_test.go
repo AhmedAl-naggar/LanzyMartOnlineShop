@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"net"
+	"net/url"
+	"strings"
 	"testing"
 )
 
@@ -40,6 +42,22 @@ func TestChooseProxySkipsLoopbackOnly(t *testing.T) {
 	}
 	if direct != nil {
 		t.Fatalf("loopback should be direct, got %v", direct)
+	}
+}
+
+func TestAnnotateProxyErrorNamesTheRoute(t *testing.T) {
+	direct := annotateProxyError(nil, errors.New("dial tcp 140.82.121.5:443: i/o timeout"))
+	if !strings.Contains(direct.Error(), "no Windows proxy is configured") {
+		t.Fatalf("direct = %v", direct)
+	}
+	proxy := &url.URL{Scheme: "http", Host: "10.0.0.8:8080"}
+	through := annotateProxyError(proxy, errors.New("proxy connect refused"))
+	if !strings.Contains(through.Error(), "proxy 10.0.0.8:8080") {
+		t.Fatalf("through = %v", through)
+	}
+	hint := githubFailureHint(direct, "AhmedAl-naggar", "LanzyMartOnlineShop")
+	if strings.Contains(hint, "Contents: Read and write") {
+		t.Fatal(hint)
 	}
 }
 
