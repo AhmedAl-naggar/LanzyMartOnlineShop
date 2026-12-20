@@ -33,7 +33,10 @@ export function ProductCard({ product }: Props) {
         </div>
       </Link>
       <div className="product-card-side">
-        <div className="product-price">{formatPrice(product.salePrice, config.currency, language)}</div>
+        <div className="product-price">
+          {formatPrice(product.salePrice, config.currency, language)}
+          {product.isWeighted ? ` / ${t('kg')}` : ''}
+        </div>
         <button type="button" className="btn btn-primary product-add-btn" onClick={onAdd}>
           {added ? t('added') : t('addToCart')}
         </button>

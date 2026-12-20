@@ -2,12 +2,14 @@ import { config } from '../config'
 import type { CartItem, Language, OrderCustomer, Product } from '../types'
 import { toWhatsAppDigits } from './phone'
 import { formatPrice, productDisplayName } from './productName'
+import { formatQuantity, lineAmount } from './quantity'
 
 export type ReceiptLine = {
   name: string
   barcode: string
   quantity: number
   unitPrice: number
+  weighted?: boolean
 }
 
 export function buildWhatsAppUrl(phone: string, text: string): string {
@@ -43,11 +45,13 @@ export function buildReceiptText(
 
   let total = 0
   lines.forEach((line, index) => {
-    const lineTotal = line.unitPrice * line.quantity
+    const lineTotal = lineAmount(line.unitPrice, line.quantity)
     total += lineTotal
     const price = formatPrice(lineTotal, config.currency, lang)
+    const qty = formatQuantity(line.quantity)
+    const unit = line.weighted ? (lang === 'ar' ? ' كجم' : ' kg') : ''
     out.push(`${index + 1}. ${line.name}`)
-    out.push(`   × ${line.quantity}  ${price}`)
+    out.push(`   × ${qty}${unit}  ${price}`)
     if (line.barcode) out.push(`   ${line.barcode}`)
   })
 
@@ -96,12 +100,14 @@ export function buildWhatsAppOrderUrl(
   items.forEach((item, index) => {
     const product = productsById.get(item.productId)
     if (!product) return
-    const lineTotal = product.salePrice * item.quantity
+    const lineTotal = lineAmount(product.salePrice, item.quantity)
     total += lineTotal
     const name = productDisplayName(product, lang)
     const price = formatPrice(lineTotal, config.currency, lang)
+    const qty = formatQuantity(item.quantity)
+    const unit = product.isWeighted ? (lang === 'ar' ? ' كجم' : ' kg') : ''
     lines.push(
-      `${index + 1}. ${name} × ${item.quantity} — ${price} (${product.barcode || product.sku})`,
+      `${index + 1}. ${name} × ${qty}${unit} — ${price} (${product.barcode || product.sku})`,
     )
   })
 

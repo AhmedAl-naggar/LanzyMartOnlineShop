@@ -4,7 +4,9 @@ import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
 import type { Product } from '../types'
 import { findByBarcode, searchProducts } from '../utils/search'
+import { QuantityControl } from '../components/QuantityControl'
 import { formatPrice, productDisplayName } from '../utils/productName'
+import { lineAmount } from '../utils/quantity'
 import { toWhatsAppDigits } from '../utils/phone'
 import { buildReceiptText, buildWhatsAppUrl } from '../utils/whatsapp'
 import {
@@ -49,7 +51,7 @@ export function CashierPage() {
 
   const results = useMemo(() => searchProducts(products, query, 8), [products, query])
 
-  const total = lines.reduce((sum, line) => sum + line.product.salePrice * line.quantity, 0)
+  const total = lines.reduce((sum, line) => sum + lineAmount(line.product.salePrice, line.quantity), 0)
   const phoneDigits = toWhatsAppDigits(customerPhone)
   const phoneValid = phoneDigits.length >= 10 && phoneDigits.length <= 15
 
@@ -121,6 +123,7 @@ export function CashierPage() {
         barcode: line.product.barcode || line.product.sku,
         quantity: line.quantity,
         unitPrice: line.product.salePrice,
+        weighted: line.product.isWeighted,
       })),
       customerPhone.trim(),
       language,
@@ -293,6 +296,7 @@ export function CashierPage() {
               <div className="product-card-side">
                 <div className="product-price">
                   {formatPrice(product.salePrice, config.currency, language)}
+                  {product.isWeighted ? ` / ${t('kg')}` : ''}
                 </div>
                 <button type="button" className="btn btn-primary product-add-btn" onClick={() => addProduct(product)}>
                   {t('addToCart')}
@@ -319,20 +323,19 @@ export function CashierPage() {
                   <strong>{productDisplayName(product, language)}</strong>
                   <div className="muted" style={{ fontSize: '0.85rem' }}>
                     {product.barcode}
+                    {product.isWeighted
+                      ? ` · ${formatPrice(product.salePrice, config.currency, language)} / ${t('kg')}`
+                      : ''}
                   </div>
                 </div>
-                <strong>{formatPrice(product.salePrice * quantity, config.currency, language)}</strong>
+                <strong>{formatPrice(lineAmount(product.salePrice, quantity), config.currency, language)}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div className="qty-controls">
-                  <button type="button" onClick={() => setQuantity(product.id, quantity - 1)}>
-                    −
-                  </button>
-                  <span>{quantity}</span>
-                  <button type="button" onClick={() => setQuantity(product.id, quantity + 1)}>
-                    +
-                  </button>
-                </div>
+                <QuantityControl
+                  quantity={quantity}
+                  weighted={product.isWeighted}
+                  onChange={(next) => setQuantity(product.id, next)}
+                />
                 <button type="button" className="btn btn-danger" onClick={() => setQuantity(product.id, 0)}>
                   {t('remove')}
                 </button>
