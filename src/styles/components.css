@@ -395,6 +395,24 @@
   font-weight: 700;
 }
 
+.qty-controls .qty-input {
+  width: 4.75rem;
+  height: 36px;
+  padding: 0 0.35rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  color: var(--text);
+  text-align: center;
+  font: inherit;
+  font-weight: 700;
+}
+
+.qty-controls .qty-input:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+
 .cart-total {
   display: flex;
   justify-content: space-between;

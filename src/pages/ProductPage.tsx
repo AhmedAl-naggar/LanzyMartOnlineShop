@@ -5,6 +5,7 @@ import { useCart } from '../context/CartContext'
 import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
 import { formatPrice, productDisplayName } from '../utils/productName'
+import { parseQuantity } from '../utils/quantity'
 
 export function ProductPage() {
   const { id = '' } = useParams()
@@ -12,6 +13,8 @@ export function ProductPage() {
   const { addItem } = useCart()
   const { language, t } = useSettings()
   const [added, setAdded] = useState(false)
+  const [weight, setWeight] = useState('1')
+  const [weightError, setWeightError] = useState(false)
 
   const product = productsById.get(decodeURIComponent(id))
 
@@ -27,7 +30,13 @@ export function ProductPage() {
   }
 
   const onAdd = () => {
-    addItem(product.id)
+    const quantity = product.isWeighted ? parseQuantity(weight, true) : 1
+    if (quantity == null || quantity <= 0) {
+      setWeightError(true)
+      return
+    }
+    setWeightError(false)
+    addItem(product.id, quantity)
     setAdded(true)
     window.setTimeout(() => setAdded(false), 1400)
   }
@@ -43,7 +52,10 @@ export function ProductPage() {
       <div className="detail-grid">
         <div className="detail-row">
           <span className="muted">{t('price')}</span>
-          <strong>{formatPrice(product.salePrice, config.currency, language)}</strong>
+          <strong>
+            {formatPrice(product.salePrice, config.currency, language)}
+            {product.isWeighted ? ` / ${t('kg')}` : ''}
+          </strong>
         </div>
         <div className="detail-row">
           <span className="muted">{t('barcode')}</span>
@@ -76,6 +88,23 @@ export function ProductPage() {
           </div>
         ) : null}
       </div>
+
+      {product.isWeighted ? (
+        <div className="field" style={{ marginTop: '1rem' }}>
+          <label htmlFor="product-weight">{t('weightQty')}</label>
+          <input
+            id="product-weight"
+            dir="ltr"
+            inputMode="decimal"
+            value={weight}
+            onChange={(event) => {
+              setWeight(event.target.value)
+              setWeightError(false)
+            }}
+          />
+          {weightError ? <span className="field-error">{t('invalidWeight')}</span> : null}
+        </div>
+      ) : null}
 
       <div className="detail-actions">
         <button type="button" className="btn btn-primary" onClick={onAdd}>

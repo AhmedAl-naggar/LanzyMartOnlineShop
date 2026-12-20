@@ -10,16 +10,20 @@ import {
 import { config } from '../config'
 import type { Product } from '../types'
 import { repairMojibake } from '../utils/encoding'
+import { isWeightedBarcode } from '../utils/quantity'
 import { readJson, removeKey, writeJson } from '../utils/storage'
 
 function repairProduct(product: Product): Product {
+  const barcode = repairMojibake(product.barcode)
+  const sku = repairMojibake(product.sku)
   return {
     ...product,
-    barcode: repairMojibake(product.barcode),
-    sku: repairMojibake(product.sku),
+    barcode,
+    sku,
     nameAr: repairMojibake(product.nameAr),
     nameEn: repairMojibake(product.nameEn),
     category: repairMojibake(product.category),
+    isWeighted: Boolean(product.isWeighted) || isWeightedBarcode(barcode || sku),
   }
 }
 

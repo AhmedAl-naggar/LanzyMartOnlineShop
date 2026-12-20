@@ -5,7 +5,9 @@ import { useCart } from '../context/CartContext'
 import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
 import type { OrderCustomer } from '../types'
+import { QuantityControl } from '../components/QuantityControl'
 import { formatPrice, productDisplayName } from '../utils/productName'
+import { lineAmount } from '../utils/quantity'
 import { buildWhatsAppOrderUrl } from '../utils/whatsapp'
 
 const emptyCustomer: OrderCustomer = {
@@ -37,7 +39,10 @@ export function OrderPage() {
     [items, productsById],
   )
 
-  const total = lines.reduce((sum, line) => sum + line.product.salePrice * line.item.quantity, 0)
+  const total = lines.reduce(
+    (sum, line) => sum + lineAmount(line.product.salePrice, line.item.quantity),
+    0,
+  )
 
   const phoneValid = /^\+?[\d\s-]{8,}$/.test(customer.contactNumber.trim())
   const formValid =
@@ -83,20 +88,19 @@ export function OrderPage() {
                 <strong>{productDisplayName(product, language)}</strong>
                 <div className="muted" style={{ fontSize: '0.85rem' }}>
                   {product.barcode}
+                  {product.isWeighted
+                    ? ` · ${formatPrice(product.salePrice, config.currency, language)} / ${t('kg')}`
+                    : ''}
                 </div>
               </div>
-              <strong>{formatPrice(product.salePrice * item.quantity, config.currency, language)}</strong>
+              <strong>{formatPrice(lineAmount(product.salePrice, item.quantity), config.currency, language)}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div className="qty-controls">
-                <button type="button" onClick={() => setQuantity(product.id, item.quantity - 1)}>
-                  −
-                </button>
-                <span>{item.quantity}</span>
-                <button type="button" onClick={() => setQuantity(product.id, item.quantity + 1)}>
-                  +
-                </button>
-              </div>
+              <QuantityControl
+                quantity={item.quantity}
+                weighted={product.isWeighted}
+                onChange={(quantity) => setQuantity(product.id, quantity)}
+              />
               <button type="button" className="btn btn-danger" onClick={() => removeItem(product.id)}>
                 {t('remove')}
               </button>
