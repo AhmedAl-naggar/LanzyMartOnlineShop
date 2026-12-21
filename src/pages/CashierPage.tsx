@@ -2,9 +2,11 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } 
 import { config } from '../config'
 import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
-import type { Product } from '../types'
+import type { Language, Product } from '../types'
 import { findByBarcode, searchProducts } from '../utils/search'
+import { ProductPhoto } from '../components/ProductPhoto'
 import { QuantityControl } from '../components/QuantityControl'
+import { useProductImage } from '../context/ProductImagesContext'
 import { formatPrice, productDisplayName } from '../utils/productName'
 import { lineAmount } from '../utils/quantity'
 import { toWhatsAppDigits } from '../utils/phone'
@@ -25,6 +27,43 @@ const BarcodeScanner = lazy(() =>
 type SaleLine = {
   product: Product
   quantity: number
+}
+
+function CashierProductCard({
+  product,
+  language,
+  priceLabel,
+  barcodeLabel,
+  addLabel,
+  onAdd,
+}: {
+  product: Product
+  language: Language
+  priceLabel: string
+  barcodeLabel: string
+  addLabel: string
+  onAdd: () => void
+}) {
+  const photo = useProductImage(product.barcode)
+  return (
+    <article className={photo ? 'product-card has-photo' : 'product-card'}>
+      <ProductPhoto barcode={product.barcode} alt={productDisplayName(product, language)} />
+      <div>
+        <h3>{productDisplayName(product, language)}</h3>
+        <div className="product-meta">
+          <span>
+            {barcodeLabel}: {product.barcode || '—'}
+          </span>
+        </div>
+      </div>
+      <div className="product-card-side">
+        <div className="product-price">{priceLabel}</div>
+        <button type="button" className="btn btn-primary product-add-btn" onClick={onAdd}>
+          {addLabel}
+        </button>
+      </div>
+    </article>
+  )
 }
 
 export function CashierPage() {
@@ -284,25 +323,15 @@ export function CashierPage() {
       {query.trim() && results.length > 0 ? (
         <div className="product-list" style={{ marginBottom: '1rem' }}>
           {results.map((product) => (
-            <article key={product.id} className="product-card">
-              <div>
-                <h3>{productDisplayName(product, language)}</h3>
-                <div className="product-meta">
-                  <span>
-                    {t('barcode')}: {product.barcode || '—'}
-                  </span>
-                </div>
-              </div>
-              <div className="product-card-side">
-                <div className="product-price">
-                  {formatPrice(product.salePrice, config.currency, language)}
-                  {product.isWeighted ? ` / ${t('kg')}` : ''}
-                </div>
-                <button type="button" className="btn btn-primary product-add-btn" onClick={() => addProduct(product)}>
-                  {t('addToCart')}
-                </button>
-              </div>
-            </article>
+            <CashierProductCard
+              key={product.id}
+              product={product}
+              language={language}
+              priceLabel={`${formatPrice(product.salePrice, config.currency, language)}${product.isWeighted ? ` / ${t('kg')}` : ''}`}
+              barcodeLabel={t('barcode')}
+              addLabel={t('addToCart')}
+              onAdd={() => addProduct(product)}
+            />
           ))}
         </div>
       ) : null}

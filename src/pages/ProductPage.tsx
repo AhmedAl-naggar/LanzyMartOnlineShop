@@ -4,6 +4,7 @@ import { config } from '../config'
 import { useCart } from '../context/CartContext'
 import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
+import { ProductPhoto } from '../components/ProductPhoto'
 import { formatPrice, productDisplayName } from '../utils/productName'
 import { parseQuantity } from '../utils/quantity'
 
@@ -47,6 +48,11 @@ export function ProductPage() {
         ← {t('back')}
       </Link>
       <h1 style={{ marginTop: '0.75rem' }}>{productDisplayName(product, language)}</h1>
+      <ProductPhoto
+        barcode={product.barcode}
+        alt={productDisplayName(product, language)}
+        size="detail"
+      />
       {product.isWeighted ? <span className="badge">{t('weighted')}</span> : null}
 
       <div className="detail-grid">

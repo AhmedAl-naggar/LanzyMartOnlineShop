@@ -5,6 +5,7 @@ import { useCart } from '../context/CartContext'
 import { useProducts } from '../context/ProductsContext'
 import { useSettings } from '../context/SettingsContext'
 import type { OrderCustomer } from '../types'
+import { ProductPhoto } from '../components/ProductPhoto'
 import { QuantityControl } from '../components/QuantityControl'
 import { formatPrice, productDisplayName } from '../utils/productName'
 import { lineAmount } from '../utils/quantity'
@@ -84,6 +85,7 @@ export function OrderPage() {
         {lines.map(({ item, product }) => (
           <article key={product.id} className="surface cart-item">
             <div className="cart-item-top">
+              <ProductPhoto barcode={product.barcode} alt={productDisplayName(product, language)} />
               <div>
                 <strong>{productDisplayName(product, language)}</strong>
                 <div className="muted" style={{ fontSize: '0.85rem' }}>

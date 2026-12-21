@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { CartProvider } from './context/CartContext'
+import { ProductImagesProvider } from './context/ProductImagesContext'
 import { ProductsProvider } from './context/ProductsContext'
 import { SettingsProvider } from './context/SettingsContext'
 import './styles/global.css'
@@ -15,9 +16,11 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter basename={basename === '/' ? undefined : basename}>
       <SettingsProvider>
         <ProductsProvider>
-          <CartProvider>
-            <App />
-          </CartProvider>
+          <ProductImagesProvider>
+            <CartProvider>
+              <App />
+            </CartProvider>
+          </ProductImagesProvider>
         </ProductsProvider>
       </SettingsProvider>
     </BrowserRouter>
