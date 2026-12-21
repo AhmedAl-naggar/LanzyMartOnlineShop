@@ -262,6 +262,49 @@
   border-color: color-mix(in srgb, var(--brand) 40%, var(--border));
 }
 
+.product-card.has-photo {
+  grid-template-columns: 64px 1fr auto;
+}
+
+.product-photo-wrap,
+.product-photo-detail {
+  margin: 0;
+}
+
+.product-photo,
+.product-photo-large {
+  display: block;
+  object-fit: contain;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.product-photo {
+  width: 64px;
+  height: 64px;
+}
+
+.product-photo-detail {
+  margin-top: 0.75rem;
+}
+
+.product-photo-large {
+  width: min(100%, 220px);
+  height: 220px;
+  margin-inline: auto;
+}
+
+.product-photo-credit {
+  margin-top: 0.35rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.product-photo-credit a {
+  color: inherit;
+}
+
 .product-card-link {
   min-width: 0;
   color: inherit;

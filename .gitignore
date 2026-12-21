@@ -4,5 +4,6 @@ dist-ssr
 *.local
 .DS_Store
 public/products.json
+scripts/off-progress.jsonl
 .vscode/*
 !.vscode/extensions.json
