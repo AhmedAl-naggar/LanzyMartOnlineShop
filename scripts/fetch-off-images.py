@@ -9,6 +9,10 @@ scripts/off-progress.jsonl on the next run.
 from __future__ import annotations
 
 import json
+import os
+import signal
+import socket
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -23,6 +27,30 @@ PROGRESS_PATH = ROOT / "scripts" / "off-progress.jsonl"
 USER_AGENT = "LanzyMart/1.0 (https://ahmedal-naggar.github.io/LanzyMartOnlineShop/)"
 # 14 reads a minute, under the published 15/minute product-read limit.
 INTERVAL_SECONDS = 4.3
+# A quiet connection can sit in poll past urllib's own timeout.
+REQUEST_DEADLINE_SECONDS = 45
+socket.setdefaulttimeout(REQUEST_DEADLINE_SECONDS)
+# SIGALRM does not interrupt a stuck TLS read in this environment.
+# A side thread exits the process so the outer watcher can resume.
+STALL_SECONDS = 70
+_heartbeat = time.monotonic()
+
+
+def touch() -> None:
+    global _heartbeat
+    _heartbeat = time.monotonic()
+
+
+def _watchdog() -> None:
+    while True:
+        time.sleep(5)
+        if time.monotonic() - _heartbeat > STALL_SECONDS:
+            print("request stalled; exiting so the run can resume", flush=True)
+            os._exit(75)
+
+
+def start_watchdog() -> None:
+    threading.Thread(target=_watchdog, name="off-watchdog", daemon=True).start()
 
 
 def load_barcodes() -> list[str]:
@@ -101,6 +129,23 @@ def same_product_code(asked: str, returned: str) -> bool:
     return asked.lstrip("0") == returned.lstrip("0")
 
 
+class RequestDeadline(Exception):
+    """The Open Food Facts call stayed silent past the deadline."""
+
+
+def _on_deadline(signum, frame) -> None:  # noqa: ARG001
+    raise RequestDeadline()
+
+
+def lookup_within_deadline(barcode: str) -> dict:
+    signal.signal(signal.SIGALRM, _on_deadline)
+    signal.alarm(REQUEST_DEADLINE_SECONDS)
+    try:
+        return lookup(barcode)
+    finally:
+        signal.alarm(0)
+
+
 def lookup(barcode: str) -> dict:
     quoted = urllib.parse.quote(barcode, safe="")
     url = (
@@ -133,8 +178,11 @@ def lookup(barcode: str) -> dict:
 
 
 def main() -> None:
+    touch()
+    start_watchdog()
     barcodes = load_barcodes()
     done = load_progress()
+    touch()
     print(f"barcodes {len(barcodes)} already recorded {len(done)}", flush=True)
     last_request = 0.0
     found = sum(1 for record in done.values() if record.get("status") == "found")
@@ -146,10 +194,12 @@ def main() -> None:
         if last_request and wait > 0:
             time.sleep(wait)
         last_request = time.time()
+        touch()
         try:
-            record = lookup(barcode)
+            record = lookup_within_deadline(barcode)
         except Exception as error:  # noqa: BLE001 - keep the long run alive
             record = {"barcode": barcode, "status": "retry", "error": type(error).__name__}
+        touch()
         if record["status"] == "retry":
             print(f"{index}/{len(barcodes)} {barcode} retry {record}", flush=True)
             time.sleep(30)
