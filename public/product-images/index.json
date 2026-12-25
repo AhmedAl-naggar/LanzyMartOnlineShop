@@ -71,10 +71,6 @@
     "file": "089686122169.jpg",
     "source": "https://images.openfoodfacts.org/images/products/008/968/612/2169/front_en.39.200.jpg"
   },
-  "1321412341239": {
-    "file": "1321412341239.jpg",
-    "source": "https://images.openfoodfacts.org/images/products/132/141/234/1239/front_en.7.200.jpg"
-  },
   "1570094465989": {
     "file": "1570094465989.jpg",
     "source": "https://images.openfoodfacts.org/images/products/157/009/446/5989/front_en.3.200.jpg"
@@ -4586,13 +4582,5 @@
   "9243178622372": {
     "file": "9243178622372.jpg",
     "source": "https://images.openfoodfacts.org/images/products/924/317/862/2372/front_en.3.200.jpg"
-  },
-  "9780201379624": {
-    "file": "9780201379624.jpg",
-    "source": "https://images.openfoodfacts.org/images/products/978/020/137/9624/front_es.161.200.jpg"
-  },
-  "9780201379716": {
-    "file": "9780201379716.jpg",
-    "source": "https://images.openfoodfacts.org/images/products/978/020/137/9716/front_it.3.200.jpg"
   }
 }

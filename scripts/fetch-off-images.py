@@ -91,7 +91,7 @@ def write_index(done: dict[str, dict]) -> None:
             "source": record["source"],
         }
         for barcode, record in sorted(done.items())
-        if record.get("status") == "found" and record.get("file") and barcode not in PLACEHOLDER_BARCODES
+        if record.get("status") == "found" and record.get("file") and not rejected_barcode(barcode)
     }
     IMAGE_DIR.mkdir(parents=True, exist_ok=True)
     INDEX_PATH.write_text(json.dumps(images, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -115,9 +115,20 @@ def download_image(url: str, destination: Path) -> None:
         destination.write_bytes(response.read())
 
 
-# GS1 publishes 1234567890128 as the example EAN-13. This shop uses that code
-# for a local sugar item, while Open Food Facts has an unrelated product there.
-PLACEHOLDER_BARCODES = {"1234567890128"}
+# Codes this shop uses for a local item while Open Food Facts has a different product.
+# 1234567890128 is GS1's example EAN-13 (local sugar).
+# 1321412341239 is mosquito incense here and an unrelated OLIGO product there.
+PLACEHOLDER_BARCODES = {"1234567890128", "1321412341239"}
+
+
+def rejected_barcode(barcode: str) -> bool:
+    """Skip codes that cannot be this shop's packaged food.
+
+    Prefixes 978 and 979 are ISBN book codes. The catalog uses two of them
+    for biscuits and ice cream, and Open Food Facts has other foods there.
+    """
+    code = barcode.strip()
+    return code in PLACEHOLDER_BARCODES or code.startswith(("978", "979"))
 
 
 def same_product_code(asked: str, returned: str) -> bool:
@@ -152,7 +163,7 @@ def lookup_within_deadline(barcode: str) -> dict:
 
 
 def lookup(barcode: str) -> dict:
-    if barcode.strip() in PLACEHOLDER_BARCODES:
+    if rejected_barcode(barcode):
         return {"barcode": barcode, "status": "missing"}
     quoted = urllib.parse.quote(barcode, safe="")
     url = (
@@ -175,6 +186,9 @@ def lookup(barcode: str) -> dict:
     filename = f"{barcode}.jpg"
     destination = IMAGE_DIR / filename
     IMAGE_DIR.mkdir(parents=True, exist_ok=True)
+    # The API read and the photo download each have their own timeout.
+    # Reset the stall clock between them so a slow pair is not treated as a hang.
+    touch()
     download_image(image_url, destination)
     return {
         "barcode": barcode,
