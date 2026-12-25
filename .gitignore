@@ -5,5 +5,6 @@ dist-ssr
 .DS_Store
 public/products.json
 scripts/off-progress.jsonl
+__pycache__/
 .vscode/*
 !.vscode/extensions.json
