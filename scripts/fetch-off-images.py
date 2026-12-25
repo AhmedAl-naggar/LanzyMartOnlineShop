@@ -91,7 +91,7 @@ def write_index(done: dict[str, dict]) -> None:
             "source": record["source"],
         }
         for barcode, record in sorted(done.items())
-        if record.get("status") == "found" and record.get("file")
+        if record.get("status") == "found" and record.get("file") and barcode not in PLACEHOLDER_BARCODES
     }
     IMAGE_DIR.mkdir(parents=True, exist_ok=True)
     INDEX_PATH.write_text(json.dumps(images, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -113,6 +113,11 @@ def download_image(url: str, destination: Path) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=40) as response:
         destination.write_bytes(response.read())
+
+
+# GS1 publishes 1234567890128 as the example EAN-13. This shop uses that code
+# for a local sugar item, while Open Food Facts has an unrelated product there.
+PLACEHOLDER_BARCODES = {"1234567890128"}
 
 
 def same_product_code(asked: str, returned: str) -> bool:
@@ -147,6 +152,8 @@ def lookup_within_deadline(barcode: str) -> dict:
 
 
 def lookup(barcode: str) -> dict:
+    if barcode.strip() in PLACEHOLDER_BARCODES:
+        return {"barcode": barcode, "status": "missing"}
     quoted = urllib.parse.quote(barcode, safe="")
     url = (
         "https://world.openfoodfacts.org/api/v2/product/"
